@@ -31,12 +31,14 @@ from .scheduler import (
     SchedulerConfig,
     StepLRConfig,
 )
+from .task import ClassificationTaskConfig, TaskConfig
 
 __all__ = [
     "AdagradConfig",
     "AdamConfig",
     "AdamWConfig",
     "CallbackConfig",
+    "ClassificationTaskConfig",
     "CosineAnnealingLRConfig",
     "ConfusionMatrixConfig",
     "DiceConfig",
@@ -57,5 +59,6 @@ __all__ = [
     "SGDConfig",
     "SchedulerConfig",
     "StepLRConfig",
+    "TaskConfig",
     "VisualizationCallbackConfig",
 ]

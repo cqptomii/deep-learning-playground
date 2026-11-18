@@ -49,7 +49,7 @@ def get_metric(metric_type: str, metric_name: str, config: dict | None = None):
     )
 
 
-def get_metrics(metrics: list[dict]):
+def get_metrics(metrics: list):
     """
     Function to retrieve a list of metrics from the metric registry.
     
@@ -59,9 +59,24 @@ def get_metrics(metrics: list[dict]):
     Returns:
         list[BaseMetric]: A list of the retrieved metrics.
     """
+    metric_types = {
+        "accuracy": "classification",
+        "confusion_matrix": "classification",
+        "iou": "segmentation",
+        "dice": "segmentation",
+        "pixel_accuracy": "segmentation",
+    }
     built = []
     for metric in metrics or []:
-        built.append(get_metric(**metric))
+        if isinstance(metric, dict):
+            built.append(MetricRegistry.get(metric))
+        elif isinstance(metric, str):
+            metric_type = metric_types.get(metric.lower())
+            if metric_type is None:
+                raise ValueError(f"Unknown metric: {metric}")
+            built.append(get_metric(metric_type, metric))
+        else:
+            built.append(get_metric(metric[0], metric[1]))
     return built
 
 __version__ = "1.0.0"
