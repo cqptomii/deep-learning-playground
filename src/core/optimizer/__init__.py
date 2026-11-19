@@ -4,9 +4,17 @@ from torch.optim import (
 from core.configs.optimizer import SGDConfig, AdamConfig, AdamWConfig, RMSpropConfig, AdagradConfig, LBFGSConfig
 from .optimizer_registry import OptimizerRegistry
 
-def __init_optimizers():
-    """Initialize the optimizer registry with common optimizers."""
-    from .optimizer_registry import OptimizerRegistry
+_REGISTERED = False
+
+
+def register_optimizers():
+    """Register SGD, Adam, AdamW, RMSprop, Adagrad and LBFGS.
+
+    A second call does nothing.
+    """
+    global _REGISTERED
+    if _REGISTERED:
+        return
 
     OptimizerRegistry.register("sgd", SGD, SGDConfig)
     OptimizerRegistry.register("adam", Adam, AdamConfig)
@@ -14,8 +22,10 @@ def __init_optimizers():
     OptimizerRegistry.register("rmsprop", RMSprop, RMSpropConfig)
     OptimizerRegistry.register("adagrad", Adagrad, AdagradConfig)
     OptimizerRegistry.register("lbfgs", LBFGS, LBFGSConfig)
-    
-__init_optimizers()
+    _REGISTERED = True
+
+
+register_optimizers()
 
 __version__ = "0.1.0"
 
