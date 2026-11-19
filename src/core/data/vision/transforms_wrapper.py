@@ -109,6 +109,25 @@ def build_split_transforms(train_ops=None, val_ops=None):
         val_transforms=list(val_ops) if val_ops else default_image_transforms(),
     )
     return wrapper.get_train_transforms(), wrapper.get_val_transforms()
+
+
+def default_segmentation_transforms(train: bool = False):
+    """Geometric transforms apply to the image and the mask. Normalize stays on the image."""
+    transforms = [v2.Resize((224, 224), antialias=True)]
+    if train:
+        transforms.append(v2.RandomHorizontalFlip(p=0.5))
+    transforms.extend([
+        v2.ToDtype(torch.float32, scale=True),
+        v2.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
+    ])
+    return transforms
+
+
+def build_segmentation_transforms(train_ops=None, val_ops=None):
+    """Build joint image/mask transforms. Empty lists fall back to the segmentation default."""
+    train_transforms = list(train_ops) if train_ops else default_segmentation_transforms(train=True)
+    val_transforms = list(val_ops) if val_ops else default_segmentation_transforms(train=False)
+    return v2.Compose(train_transforms), v2.Compose(val_transforms)
     
          
         
