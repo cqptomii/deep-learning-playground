@@ -27,11 +27,11 @@ class StratifiedKFoldSplitter(BaseSplitter):
         for fold_idx, (train_idx, val_idx) in enumerate(
             self.stratified_kfold.split(indices, labels)
         ):
-            folds.append({
-                "train_idx": Subset(dataset, train_idx.tolist()),
-                "val_idx": Subset(dataset, val_idx.tolist()),
-                "test_idx": Subset(dataset, test_idx.tolist())
-            })
+            folds.append((
+                Subset(dataset, train_idx.tolist()),
+                Subset(dataset, val_idx.tolist()),
+                Subset(dataset, test_idx.tolist()),
+            ))
 
         return folds
         

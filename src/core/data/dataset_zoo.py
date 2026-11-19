@@ -86,7 +86,15 @@ class DatasetZoo:
         Returns:
             tuple[DataLoader, DataLoader, DataLoader]: _description_
         """
-        if not 0 < validation_ratio < 1:
+        if isinstance(validation_ratio, tuple):
+            if len(validation_ratio) < 2:
+                raise ValueError(
+                    "validation_ratio must contain the train and validation ratios."
+                )
+            split_ratio = tuple(validation_ratio[:2])
+        elif isinstance(validation_ratio, (int, float)) and 0 < validation_ratio < 1:
+            split_ratio = (validation_ratio, 0.0)
+        else:
             raise ValueError("validation_ratio must be between 0 and 1.")
 
         dataset_class = self.get_dataset_class(dataset_name, library)
@@ -111,13 +119,11 @@ class DatasetZoo:
         )
         
         ## Split the train dataset into train and validation subsets
-        splitter = SplitterRegistry.get_splitter(split_strategy)
-        validation_ratio = (validation_ratio, 0.0)
-        
-        train_subset, validation_subset = splitter.split(
+        splitter = SplitterRegistry.build(split_strategy)
+        train_subset, validation_subset, _held_out = splitter.split(
             train_dataset,
-            ratios=validation_ratio
-        )
+            split_ratio,
+        )[0]
 
         if train_transform is not None:
             train_subset.dataset.transform = train_transform

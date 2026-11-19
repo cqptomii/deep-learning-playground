@@ -1,34 +1,83 @@
-from .base_splitter import BaseSplitter
-from .random_splitter import RandomSplitter
-from .stratified_kfold_splitter import StratifiedKFoldSplitter
-from .stratified_splitter import StratifiedSplitter
-
 class SplitterRegistry:
-    """Registry class to manage different data splitting strategies."""
-    
-    @staticmethod
-    def get_splitter(splitter_strategy : str, random_seed: int = None, **kwargs) -> BaseSplitter:
-        """Static method to get the splitter given by the strategy
+    """Registry of dataset splitting strategies."""
+
+    _registry = {}
+
+    @classmethod
+    def register(cls, name: str, factory) -> None:
+        """Register a splitter factory.
 
         Args:
-            splitter_strategy (str): Splitter strategy to use. 
-                Currently, can be one of "stratified", "random", "kfold", or "group".
-            random_seed (int, optional): Random seed to use for reproducibility.
-            **kwargs: Additional keyword arguments to pass to the splitter.
+            name (str): Strategy name. Stored in lowercase.
+            factory: Callable that receives ``random_seed`` and optional parameters.
 
         Raises:
-            ValueError: If the provided splitter is not supported.
+            TypeError: If ``factory`` is not callable.
+            ValueError: If the name is empty or already registered.
+        """
+        key = cls._normalize(name)
+        if key in cls._registry:
+            raise ValueError(f"Splitter '{key}' is already registered.")
+        if not callable(factory):
+            raise TypeError("factory must be callable.")
+        cls._registry[key] = factory
+
+    @classmethod
+    def build(cls, name: str, random_seed: int | None = None, **kwargs):
+        """Build the splitter registered under ``name``.
+
+        Args:
+            name (str): Splitter strategy, for example ``random`` or ``stratified``.
+            random_seed (int | None): Seed forwarded to the splitter.
+            **kwargs: Extra parameters accepted by the splitter factory.
 
         Returns:
-            BaseSplitter: Splitter Object corresponding to the provided strategy.
+            The constructed splitter.
+
+        Raises:
+            ValueError: If the name is empty or unknown.
         """
-        if splitter_strategy == "stratified":
-            return StratifiedSplitter(random_seed=random_seed)
-        elif splitter_strategy == "random":
-            return RandomSplitter(random_seed=random_seed)
-        elif splitter_strategy == "kfold":
-            return StratifiedKFoldSplitter(random_seed=random_seed, **kwargs)
-        elif splitter_strategy == "group":
-            raise NotImplementedError("KFoldSplitter is not implemented yet.")
-        else:
-            raise ValueError(f"Unsupported splitter strategy: {splitter_strategy}")        
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Splitter name must be a non-empty string.")
+        key = name.strip().lower()
+        factory = cls._registry.get(key)
+        if factory is None:
+            available = ", ".join(sorted(cls._registry)) or "none"
+            raise ValueError(
+                f"Unknown splitter: '{name}'. Registered splitters: {available}."
+            )
+        return factory(random_seed=random_seed, **kwargs)
+
+    @classmethod
+    def get_splitter(cls, name: str, random_seed: int | None = None, **kwargs):
+        """Build a splitter.
+
+        Args:
+            name (str): Splitter strategy.
+            random_seed (int | None): Seed forwarded to the splitter.
+            **kwargs: Extra parameters accepted by the splitter factory.
+
+        Returns:
+            The splitter produced by ``build``.
+        """
+        return cls.build(name, random_seed=random_seed, **kwargs)
+
+    @classmethod
+    def contains(cls, name: str) -> bool:
+        """Return whether a splitter strategy is registered.
+
+        Args:
+            name (str): Strategy name. The comparison ignores case and surrounding spaces.
+
+        Returns:
+            bool: True when the strategy is registered.
+        """
+        if not isinstance(name, str):
+            return False
+        return name.strip().lower() in cls._registry
+
+    @staticmethod
+    def _normalize(name: str) -> str:
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Splitter name must be a non-empty string.")
+        return name.strip().lower()
