@@ -1,34 +1,82 @@
-from .task_registry import TaskRegistry
+from ..loss_registry import get_loss_fn
+from ..metrics import get_metrics
+from ..configs import ClassificationTaskConfig, SegmentationTaskConfig
 from .base_task import BaseTask
 from .classification_task import ClassificationTask
-from ..configs import ClassificationTaskConfig
+from .segmentation_task import SegmentationTask
+from .task_registry import TaskRegistry
 
 __version__ = "1.0.0"
 
+_REGISTERED = False
 
-def __init_tasks():
-    """Initialize the task registry with the available tasks."""
-    TaskRegistry.register(
-        "classification",
-        ClassificationTask,
-        ClassificationTaskConfig,
-    )
-    
-__init_tasks()
 
-def get_task(task_type: str, train_metrics=None, test_metrics=None, loss_fn=None):
-    """
-    Factory function to get the appropriate task class based on the task type.
+def _task_factory(task_class):
+    """Return a factory that resolves metrics and the loss before creating the task.
 
     Args:
-        task_type (str): The type of task (e.g., "classification").
-        train_metrics (List[BaseMetric]): List of metrics for training.
-        test_metrics (List[BaseMetric]): List of metrics for testing.
-        loss_fn: Loss function to be used for the task.
+        task_class: Task class to instantiate.
+
     Returns:
-        BaseTask: An instance of the appropriate task class.
+        Callable: Factory that receives a validated task configuration.
     """
-    return TaskRegistry.get(
+
+    def factory(config):
+        """Instantiate the task from a validated configuration.
+
+        Args:
+            config: Task configuration whose metrics and loss name are resolved here.
+
+        Returns:
+            The task instance.
+        """
+        return task_class(
+            train_metrics=get_metrics(config.train_metrics),
+            test_metrics=get_metrics(config.test_metrics),
+            loss_fn=get_loss_fn(config.loss_fn),
+        )
+
+    return factory
+
+
+def register_tasks() -> None:
+    """Register the classification and segmentation tasks.
+
+    A second call does nothing.
+    """
+    global _REGISTERED
+    if _REGISTERED:
+        return
+
+    TaskRegistry.register(
+        "classification",
+        ClassificationTaskConfig,
+        _task_factory(ClassificationTask),
+    )
+    TaskRegistry.register(
+        "segmentation",
+        SegmentationTaskConfig,
+        _task_factory(SegmentationTask),
+    )
+    _REGISTERED = True
+
+
+register_tasks()
+
+
+def get_task(task_type: str, train_metrics=None, test_metrics=None, loss_fn=None):
+    """Build a task from separate arguments.
+
+    Args:
+        task_type (str): Registered task type.
+        train_metrics (list | None): Metric names or configurations used during training.
+        test_metrics (list | None): Metric names or configurations used during evaluation.
+        loss_fn (str | None): Registered loss name. Defaults to ``cross_entropy``.
+
+    Returns:
+        The task produced by ``TaskRegistry.build``.
+    """
+    return TaskRegistry.build(
         {
             "type": task_type,
             "train_metrics": train_metrics or [],
@@ -41,5 +89,7 @@ def get_task(task_type: str, train_metrics=None, test_metrics=None, loss_fn=None
 __all__ = [
     "BaseTask",
     "ClassificationTask",
+    "SegmentationTask",
     "TaskRegistry",
+    "get_task",
 ]

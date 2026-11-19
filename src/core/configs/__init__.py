@@ -31,7 +31,7 @@ from .scheduler import (
     SchedulerConfig,
     StepLRConfig,
 )
-from .task import ClassificationTaskConfig, TaskConfig
+from .task import ClassificationTaskConfig, TaskConfig, SegmentationTaskConfig
 
 __all__ = [
     "AdagradConfig",
@@ -61,4 +61,5 @@ __all__ = [
     "StepLRConfig",
     "TaskConfig",
     "VisualizationCallbackConfig",
+    "SegmentationTaskConfig",
 ]
