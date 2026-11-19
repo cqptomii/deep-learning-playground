@@ -53,3 +53,17 @@ class DataModule(ABC):
             shuffle=False,
             num_workers=self.num_workers
         )
+
+    def dataloaders(self):
+        """Prepare the current fold and return its three loaders.
+
+        Returns:
+            tuple: Train, validation and test ``DataLoader`` instances.
+        """
+        self.setup()
+        self.next_fold()
+        return (
+            self.train_dataloader(),
+            self.val_dataloader(),
+            self.test_dataloader(),
+        )

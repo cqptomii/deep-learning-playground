@@ -39,6 +39,14 @@ from .model import (
     TorchvisionModelConfig,
     UNetModelConfig,
 )
+from .dataset import (
+    DatasetConfig,
+    DatasetSplittingConfig,
+    ImageDatasetConfig,
+    SegmentationDataConfig,
+    TorchDatasetConfig,
+    TorchvisionDatasetConfig,
+)
 
 __all__ = [
     "AdagradConfig",
@@ -46,6 +54,8 @@ __all__ = [
     "AdamWConfig",
     "CallbackConfig",
     "CustomModelConfig",
+    "DatasetConfig",
+    "DatasetSplittingConfig",
     "ClassificationTaskConfig",
     "CosineAnnealingLRConfig",
     "ConfusionMatrixConfig",
@@ -54,6 +64,8 @@ __all__ = [
     "ExponentialLRConfig",
     "IoUConfig",
     "LBFGSConfig",
+    "ImageDatasetConfig",
+    "SegmentationDataConfig",
     "MetricLoggerConfig",
     "MetricConfig",
     "ModelConfig",
@@ -70,6 +82,8 @@ __all__ = [
     "SchedulerConfig",
     "StepLRConfig",
     "TaskConfig",
+    "TorchDatasetConfig",
+    "TorchvisionDatasetConfig",
     "TorchvisionModelConfig",
     "UNetModelConfig",
     "VisualizationCallbackConfig",
