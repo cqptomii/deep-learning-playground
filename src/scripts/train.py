@@ -1,12 +1,12 @@
-from core.optimizer_registry import OptimizerRegistry
-from core.scheduler_registry import SchedulerRegistry
-from core.tasks import get_task
-from core.data import get_dataset
+from core.callback import CallbackRegistry
+from core.data.datamodule import DataModuleBuilder
 from core.data.vision import build_split_transforms
-from core.models import get_model
-from core import get_callback
-from core.visualization import process_visualizers
 from core.engine import Trainer
+from core.models import ModelRegistry
+from core.optimizer import OptimizerRegistry
+from core.scheduler import SchedulerRegistry
+from core.tasks import TaskRegistry
+from core.visualization import process_visualizers
 import os
 import torch
 
@@ -16,6 +16,9 @@ def train(environment : dict):
 
     Args:
         environment (dict): The environment containing configurations and settings for training.
+
+    Returns:
+        tuple: The training history and the test results.
     """
     
     ### Extract Hyperparameters and configurations from the environment
@@ -45,15 +48,10 @@ def train(environment : dict):
     ## Task Creation
     ##
     
-    task = environment.get("task")
-    
-    task_type = task.get("type", "classification")
-    train_metrics = task.get("metrics", {}).get("train", ["accuracy"])
-    test_metrics = task.get("metrics", {}).get("test", ["accuracy", "confusion_matrix"])
-    loss_fn = task.get("loss_fn")
+    task_config = environment.get("task")
     
     ### Create the task based on the configuration
-    task = get_task(task_type, train_metrics, test_metrics, loss_fn)
+    task = TaskRegistry.build(task_config)
     
     ##
     ## Dataset Creation
@@ -74,7 +72,9 @@ def train(environment : dict):
     }
     
     ## Get the train, validation, and test dataloaders
-    train_dataloader, validation_dataloader, test_dataloader = get_dataset(dataset_config)
+    train_dataloader, validation_dataloader, test_dataloader = (
+        DataModuleBuilder.build(dataset_config).dataloaders()
+    )
     
     
     ##
@@ -83,7 +83,7 @@ def train(environment : dict):
     
     ## Create the model based on the configuration
     model_config : dict = environment.get("model", {})
-    model = get_model(model_config)
+    model = ModelRegistry.build(model_config)
     
     ##
     ## Optimizer, Scheduler and Callbacks Creation
@@ -91,19 +91,21 @@ def train(environment : dict):
     
     ## Create the optimizer
     optimizer_config = environment.get("optimizer")
-    optimizer_config = optimizer_config.copy()
-    optimizier_name = optimizer_config.get("name")
-    optimizer_config.pop("name", None)
     
-    optimizer = OptimizerRegistry.get_optimizer(name=optimizier_name, model_parameters=model.parameters(), **optimizer_config)
+    optimizer = OptimizerRegistry.build(
+        optimizer_config,
+        parameters=model.parameters(),
+    )
     
     ## Create the scheduler if it's provided
     scheduler_config = environment.get("scheduler", {})
-    scheduler_name = scheduler_config.get("name", None)
-    scheduler_config = scheduler_config.copy()
-    scheduler_config.pop("name", None)
-    if scheduler_name:
-        scheduler = SchedulerRegistry.get_scheduler(name=scheduler_name, optimizer=optimizer, **scheduler_config)
+    if scheduler_config:
+        scheduler = SchedulerRegistry.build(
+            scheduler_config,
+            optimizer=optimizer,
+            loader=train_dataloader,
+            epochs=EPOCHS,
+        )
     else:
         scheduler = None
         
@@ -114,7 +116,11 @@ def train(environment : dict):
     
     ## Create callbacks 
     callbacks = environment.get("callbacks")
-    callbacks = task.get_callbacks(callbacks, visualizers=visualization, save_path=VISU_DIR)
+    callbacks = CallbackRegistry.build_all(
+        callbacks,
+        visualizers=visualization,
+        save_path=VISU_DIR,
+    )
     
     
     ## Create the trainer
@@ -133,13 +139,10 @@ def train(environment : dict):
     )
     
     ## Train the model
-    history = trainer.fit()
+    TRAINING_HISTORY = trainer.fit()
     
     ## Test the model on the test set
-    test_results = trainer.test()
-    
-    
-    
-    
-    
-    
+    TEST_RESULTS = trainer.test()
+
+    ## Return the history and the test results
+    return TRAINING_HISTORY, TEST_RESULTS
