@@ -23,8 +23,19 @@ class MetricRegistry:
         }
 
     @classmethod
-    def get(cls, config: dict):
-        """Build a metric from a configuration dictionary."""
+    def build(cls, config: dict):
+        """Build a metric from a configuration dictionary.
+
+        Args:
+            config (dict): Metric configuration. ``type`` and ``name`` select
+                the metric and are not forwarded to its constructor.
+
+        Returns:
+            The constructed metric.
+
+        Raises:
+            ValueError: If the type or the name is missing or unknown.
+        """
         config = config.copy()
         metric_type = config.pop("type", None)
         name = config.pop("name", None)
@@ -51,3 +62,15 @@ class MetricRegistry:
 
         parameters.update(metric_config.config)
         return entry["metric"](**parameters)
+
+    @classmethod
+    def get(cls, config: dict):
+        """Build a metric. Equivalent to ``build``.
+
+        Args:
+            config (dict): Metric configuration.
+
+        Returns:
+            The metric produced by ``build``.
+        """
+        return cls.build(config)

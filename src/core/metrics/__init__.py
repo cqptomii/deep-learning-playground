@@ -10,7 +10,7 @@ from .classification import AccuracyMetric
 from .components import ConfusionMatrix
 from .components.confusion_matrix import ConfusionMatrixMetric
 from .metric_registry import MetricRegistry
-from .segmentation import DiceMetric, IoUMetric, PixelAccuracyMetric
+from .segmentation import DiceMetric, IOUMetric as IoUMetric, PixelAccuracyMetric
 
 
 def __init_metrics():
