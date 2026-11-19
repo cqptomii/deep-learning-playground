@@ -33,11 +33,26 @@ def __init_callbacks():
 
 __init_callbacks()
 
+
+def get_callback(name: str, **config):
+    """Build one callback from its name and parameters.
+
+    Args:
+        name (str): Registered callback name.
+        **config: Parameters accepted by the callback configuration.
+
+    Returns:
+        The callback produced by ``CallbackRegistry.build``.
+    """
+    return CallbackRegistry.build({"name": name, **config})
+
+
 __version__ = "1.0.0"
 
 __all__ = [
     "BaseCallback",
     "CallbackRegistry",
+    "get_callback",
     "EarlyStopping",
     "MetricLogger",
     "ModelCheckpoint",

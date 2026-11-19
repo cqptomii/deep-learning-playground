@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from typing import List
 from torch import nn
 
-from ..callback import get_callback
+from ..callback import CallbackRegistry
 from ..metrics import BaseMetric
 from ..visualization import BaseVisualizer
 
@@ -43,30 +43,23 @@ class BaseTask(ABC):
     
     
     def get_callbacks(self, callbacks : list[dict], visualizers : List[BaseVisualizer] = [], save_path : str = "visualizations") -> list:
-        """Method to create and return the list of callbacks specified by the user with logging callbacks added to the list.
+        """Build the callbacks configured for this run.
+
+        The metric logger and the visualization callback are appended after
+        the callbacks requested by the user.
 
         Args:
-            callbacks (list[dict]): List of callback configurations specified by the user. 
+            callbacks (dict | list): Callback configurations. A dictionary maps
+                each callback name to its parameters.
+            visualizers (list[BaseVisualizer]): Visualizers forwarded to the
+                visualization callback.
+            save_path (str): Directory where visualizations are written.
+
+        Returns:
+            list: The constructed callbacks.
         """
-        callback_instances = []
-        
-        ## Add each callback specified into the list
-        for callback_name, callback_config in callbacks.items():
-            
-            callback_instance = get_callback(callback_name, **callback_config)
-            callback_instances.append(callback_instance)
-            
-        ## Create the metric Logger callback
-        metric_logger = get_callback("metric_logger")
-        ## Create the visualization callbacks correlated with the metrics used
-        vis_callback = get_callback(
-            "visualization_callback",
+        return CallbackRegistry.build_all(
+            callbacks,
             visualizers=visualizers,
             save_path=save_path,
         )
-        
-        callback_instances.append(metric_logger)
-        callback_instances.append(vis_callback)
-        
-        
-        return callback_instances
