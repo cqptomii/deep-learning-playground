@@ -1,68 +1,98 @@
-from typing import Callable, Tuple
-from .builder.base_builder import BaseBuilder
+from typing import Any, Callable
+
 from torch import nn
 
+from ..config_loading import copy_config, load_config, pop_required
 
-MODEL_REGISTRY: dict[str, Tuple[Callable, dict]] = {
+
+MODEL_REGISTRY: dict[str, tuple[Callable[..., nn.Module] | None, dict]] = {
     "resnet18": (None, {})
 }
+
+
 class ModelRegistry:
-    """ Registry which contained differents DL models organized with the following structure
-    
-       - model_type: (e.g. segmentation, classification, detection)
-            - model_name: (e.g. unet, resnet, yolov5)
+    """Registry of model sources addressed by the ``type`` key.
 
-    Raises:
-        ValueError: If the model architecture is not registered in the registry.
-
+    ``torchvision`` and ``custom`` are the public sources. ``ModelZoo`` remains
+    the factory used by the torchvision registration.
     """
 
-    ## The registry dictionary to store model builders
-    _builders = {}
+    _registry: dict[str, dict[str, Any]] = {}
 
     @classmethod
-    def register(cls, type : str,name: str, builder : BaseBuilder, overwrite: bool = False):
-        """Method to register a new model with its corresponding builder in the registry.
+    def register(cls, model_type: str, config_class, factory) -> None:
+        """Register the dataclass and factory for one model source.
 
         Args:
-            type (str): The type of the model architecture (e.g., segmentation, classification, detection).
-            name (str): The name of the model to register.
-            builder (BaseBuilder): The builder class responsible for constructing the model.
-            overwrite (bool, optional): Specify wether to overwrite the model if it is an existing model in the registry. Defaults to False.
-        """
-
-        ## Check if the model type already exists in the registry
-        if type not in cls._builders:
-            cls._builders[type] = {}
-        
-        if not overwrite and name in cls._builders[type]:
-            print(f"Model architecture '{name}' already exists in the registry for type '{type}'.")
-            return
-
-        cls._builders[type][name] = builder
-
-    @classmethod
-    def build(cls, type : str, name: str, config: dict):
-        """Method which build the right model with the configuration dict given
-
-        Args:
-            type (str): The type of the model architecture (e.g., segmentation, classification, detection).
-            name (str): The name of the model to register.
-            config (dict): The configuration dictionary for the model.
+            model_type (str): Source name, for example ``torchvision`` or ``custom``.
+            config_class: Dataclass describing the model parameters.
+            factory: Callable that receives the validated configuration and returns a module.
 
         Raises:
-            ValueError: If the model type or architecture is not registered in the registry.
+            TypeError: If ``factory`` is not callable.
+            ValueError: If the type is empty or already registered.
+        """
+        key = cls._normalize(model_type)
+        if key in cls._registry:
+            raise ValueError(f"Model type '{key}' is already registered.")
+        if not callable(factory):
+            raise TypeError("factory must be callable.")
+        cls._registry[key] = {
+            "config": config_class,
+            "factory": factory,
+        }
+
+    @classmethod
+    def build(cls, config: dict) -> nn.Module:
+        """Build a model from a configuration dictionary.
+
+        Args:
+            config (dict): Model configuration. ``type`` selects the source
+                and ``name`` selects the architecture.
 
         Returns:
-            _type_: The built model instance.
+            torch.nn.Module: The constructed model.
+
+        Raises:
+            TypeError: If ``config`` is not a dictionary.
+            ValueError: If the type is missing, unknown, or a parameter is invalid.
         """
+        config = copy_config(config)
+        model_type = pop_required(config, "type")
+        entry = cls._entry(model_type)
+        loaded = load_config(
+            entry["config"],
+            {"type": model_type.lower(), **config},
+        )
+        return entry["factory"](loaded)
 
-        if type not in cls._builders:
-            raise ValueError(f"Unknown model type: {type}")
+    @classmethod
+    def contains(cls, model_type: str) -> bool:
+        """Return whether a model source is registered.
 
-        if name not in cls._builders[type]:
-            raise ValueError(f"Unknown model architecture: {name}")
+        Args:
+            model_type (str): Source name. The comparison ignores case and surrounding spaces.
 
-        builder = cls._builders[type][name]()
+        Returns:
+            bool: True when the source is registered.
+        """
+        if not isinstance(model_type, str):
+            return False
+        return model_type.strip().lower() in cls._registry
 
-        return builder.build(config)
+    @classmethod
+    def _entry(cls, model_type: str) -> dict:
+        entry = cls._registry.get(model_type.lower())
+        if entry is None:
+            available = ", ".join(sorted(cls._registry)) or "none"
+            raise ValueError(
+                f"Unknown model type: '{model_type}'. "
+                f"Registered model types: {available}."
+            )
+        return entry
+
+    @staticmethod
+    def _normalize(model_type: str) -> str:
+        if not isinstance(model_type, str) or not model_type.strip():
+            raise ValueError("Model type must be a non-empty string.")
+        return model_type.strip().lower()

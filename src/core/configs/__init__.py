@@ -32,12 +32,20 @@ from .scheduler import (
     StepLRConfig,
 )
 from .task import ClassificationTaskConfig, TaskConfig, SegmentationTaskConfig
+from .model import (
+    CustomModelConfig,
+    ModelConfig,
+    ModelWeightsConfig,
+    TorchvisionModelConfig,
+    UNetModelConfig,
+)
 
 __all__ = [
     "AdagradConfig",
     "AdamConfig",
     "AdamWConfig",
     "CallbackConfig",
+    "CustomModelConfig",
     "ClassificationTaskConfig",
     "CosineAnnealingLRConfig",
     "ConfusionMatrixConfig",
@@ -48,6 +56,8 @@ __all__ = [
     "LBFGSConfig",
     "MetricLoggerConfig",
     "MetricConfig",
+    "ModelConfig",
+    "ModelWeightsConfig",
     "ModelCheckpointConfig",
     "MultiStepLRConfig",
     "OneCycleLRConfig",
@@ -60,6 +70,8 @@ __all__ = [
     "SchedulerConfig",
     "StepLRConfig",
     "TaskConfig",
+    "TorchvisionModelConfig",
+    "UNetModelConfig",
     "VisualizationCallbackConfig",
     "SegmentationTaskConfig",
 ]
