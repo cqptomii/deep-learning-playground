@@ -8,7 +8,7 @@ class SegmentationDataConfig(DatasetConfig):
     """Training-pipeline configuration for a segmentation datamodule.
 
     This describes batch size, splits and folder names. The dataset instance
-    itself is built from ``SegmentationDatasetConfig``.
+    itself is built from ``core.configs.dataset.build.SegmentationDatasetConfig``.
     """
 
     type: str = "segmentation"

@@ -1,8 +1,7 @@
-from dataclasses import dataclass
+from pydantic import BaseModel, Field
+from typing import Literal
 
-
-@dataclass
-class CallbackConfig:
+class CallbackConfig(BaseModel):
     """Common configuration shared by callbacks."""
 
     name: str
