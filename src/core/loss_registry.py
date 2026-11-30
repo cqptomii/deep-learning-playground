@@ -1,4 +1,5 @@
 from torch import nn
+from .losses import CrossDiceLoss
 
 
 class LossRegistry:
@@ -69,3 +70,4 @@ def get_loss_fn(loss_fn: str):
 
 
 LossRegistry.register("cross_entropy", nn.CrossEntropyLoss)
+LossRegistry.register("cross_dice", CrossDiceLoss)
