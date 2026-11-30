@@ -1,4 +1,5 @@
 import os
+import warnings
 from typing import List
 
 from ..visualization import BaseVisualizer
@@ -6,10 +7,10 @@ from .base_callback import BaseCallback
 
 class VisualizationCallback(BaseCallback):
 
-    def __init__(self, visualizers : List[BaseVisualizer], frequency : int = 1, save_path : str = None):
+    def __init__(self, visualizers : List[BaseVisualizer], frequency : int = 1, save_path : str = "visualizations"):
         self.visualizers : List[BaseVisualizer] = visualizers
         self.frequency : int = frequency
-        self.save_path : str = save_path
+        self.save_path : str = save_path or "visualizations"
 
     def on_epoch_end(self, trainer, epoch, metrics):
         """Method to add the training metrics computed into the different visualizers
@@ -50,9 +51,7 @@ class VisualizationCallback(BaseCallback):
         ## Render and save the visualizations at the end of training for stage "train" and "validation"
         for visualizer in self.visualizers:
             if visualizer.stage in ["train", "validation"]:
-                visualizer.render()
-                visualizer.save(self._output_path(visualizer))
-                visualizer.clear()  
+                self._render_and_save(visualizer)
     def on_test_end(self, trainer, metrics):
         """Method to render and save visualization related to stage "test"
 
@@ -64,9 +63,21 @@ class VisualizationCallback(BaseCallback):
         for visualizer in self.visualizers:
             if visualizer.stage == "test":
                 visualizer.update(trainer, metrics)
-                visualizer.render()
-                visualizer.save(self._output_path(visualizer))
-                visualizer.clear()
+                self._render_and_save(visualizer)
+
+    def _render_and_save(self, visualizer) -> None:
+        """Render one visualizer and write its figure. A failure does not stop the others."""
+        try:
+            visualizer.render()
+            visualizer.save(self._output_path(visualizer))
+        except Exception as error:
+            warnings.warn(
+                f"Could not save {visualizer.__class__.__name__}: {error}",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+        finally:
+            visualizer.clear()
 
     def _output_path(self, visualizer) -> str:
         os.makedirs(self.save_path, exist_ok=True)

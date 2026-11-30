@@ -1,15 +1,34 @@
-import torch
 from torch.utils.data import Dataset
 from torchvision import tv_tensors
-from torchvision.transforms import functional as F
+from torchvision.transforms.v2 import functional as F
 
-class ApplyTransform(Dataset):
-    """
-    A wrapper class for applying transformations to a dataset.
+
+def _as_mask(target) -> tv_tensors.Mask:
+    """Convert a PIL mask or a tensor into a two-dimensional mask tensor.
+
+    ``to_image`` lives on ``torchvision.transforms.v2.functional``. A single
+    channel is removed so geometric transforms see one class id per pixel.
 
     Args:
-        dataset (Dataset): The original dataset to be wrapped.
-        transform (callable, optional): A function/transform to apply to each sample in the dataset.
+        target: PIL image or tensor returned as the dataset target.
+
+    Returns:
+        tv_tensors.Mask: Mask of shape ``[H, W]``.
+    """
+    mask = F.to_image(target)
+    if mask.ndim == 3 and mask.shape[0] == 1:
+        mask = mask.squeeze(0)
+    return tv_tensors.Mask(mask)
+
+
+class ApplyTransform(Dataset):
+    """Apply one transform to an image and optionally to its target.
+
+    Args:
+        dataset (Dataset): Dataset that returns an image and a target.
+        transform (callable, optional): Transform applied to the sample.
+        target_type (str): ``label`` transforms the image only. ``mask``
+            transforms the image and the mask together.
     """
 
     def __init__(
@@ -37,9 +56,9 @@ class ApplyTransform(Dataset):
 
         if self.target_type == "mask":
 
-            ## Convert PIL images into typed torchvision tensors
-            image = tv_tensors.Image(F.to_image(image))
-            target = tv_tensors.Mask(F.pil_to_tensor(target).squeeze(0))
+            ## v2 tensors keep nearest-neighbor interpolation on the mask.
+            image = F.to_image(image)
+            target = _as_mask(target)
 
             ## Apply synchronized transformations
             image, target = self.transform(image, target)
