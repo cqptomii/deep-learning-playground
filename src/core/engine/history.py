@@ -1,4 +1,8 @@
+import json
+import os
+
 import pandas as pd
+import torch
 
 
 class History:
@@ -42,3 +46,68 @@ class History:
 
     def epoch_dataframe(self):
         return pd.DataFrame(self.epoch_records)
+
+    def save_csv(self, directory: str, filename: str = "metrics.csv") -> str:
+        """Write one row per epoch, plus the test row, as numeric CSV cells.
+
+        Validation metrics logged separately are merged into the epoch row.
+        A scalar tensor becomes a float. A matrix or a vector is stored as JSON.
+
+        Args:
+            directory: Folder that receives the file. It is created when missing.
+            filename: Name of the CSV file.
+
+        Returns:
+            str: Path of the written file.
+        """
+        os.makedirs(directory, exist_ok=True)
+        path = os.path.join(directory, filename)
+        frame = pd.DataFrame(self._csv_rows())
+        if not frame.empty:
+            leading = [
+                column for column in ("epoch", "stage") if column in frame.columns
+            ]
+            others = [column for column in frame.columns if column not in leading]
+            frame = frame[leading + others]
+        frame.to_csv(path, index=False)
+        return path
+
+    def _csv_rows(self) -> list[dict]:
+        merged: dict[tuple, dict] = {}
+        order: list[tuple] = []
+        for record in self.epoch_records:
+            stage = record.get("stage")
+            epoch = record.get("epoch")
+            key = ("test", epoch) if stage == "test" else ("epoch", epoch)
+            if key not in merged:
+                order.append(key)
+                merged[key] = {
+                    "epoch": epoch,
+                    "stage": "test" if stage == "test" else "train",
+                }
+            row = merged[key]
+            for name, value in record.items():
+                if name in ("epoch", "stage"):
+                    continue
+                row[name] = _csv_value(value)
+        return [merged[key] for key in order]
+
+
+def _csv_value(value):
+    """Convert a metric value into a CSV cell."""
+    if isinstance(value, torch.Tensor):
+        value = value.detach().cpu()
+        if value.numel() == 1:
+            return float(value.item())
+        return json.dumps(value.tolist())
+
+    if isinstance(value, (list, tuple, dict)):
+        return json.dumps(value)
+
+    if hasattr(value, "tolist") and not isinstance(value, (str, bytes)):
+        converted = value.tolist()
+        if isinstance(converted, (int, float)):
+            return converted
+        return json.dumps(converted)
+
+    return value

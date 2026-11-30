@@ -3,6 +3,7 @@ from ..tasks import BaseTask
 from .evaluator import Evaluator
 from .history import History
 
+import os
 import torch
 from typing import List
 from torch.nn.utils import clip_grad_norm_
@@ -45,6 +46,7 @@ class Trainer:
 
         self.epochs = epochs
         self.current_epoch = 0
+        self.postprocessors = []
         
         ## Initialize the history where we will store the metrics for each epoch
         self.history = History()
@@ -208,39 +210,70 @@ class Trainer:
 
         return self.history
     
-    def test(self):
-        """Method to test the model on the test dataloader
+    def test(self, loader=None, prefix: str = "test", example_folder: str | None = None):
+        """Evaluate one loader and prefix every metric name.
+
+        The default loader is the split used during training. A custom folder
+        passes its own loader and a distinct prefix, so its scores stay beside
+        the original test scores. Mask examples are written under
+        ``example_folder``.
+
+        Args:
+            loader: Batches to score. Defaults to the training test loader.
+            prefix: Text placed before each metric name.
+            example_folder: Folder name used by the mask-example callback.
+                Defaults to ``prefix``.
 
         Returns:
-            dict: Results of the evaluation on the test set
+            dict: Loss, metrics, and one entry per post-processing.
+
+        Raises:
+            ValueError: If no loader is available.
         """
-        ## Call the callbacks at the beginning of the test phase
-        for callback in self.callbacks:
-            callback.on_test_begin(self)
+        if loader is None:
+            loader = self.test_loader
+        if loader is None:
+            raise ValueError("No test loader is available.")
 
-        results = self.evaluator.evaluate(
-            self.model,
-            self.test_loader
-        )
+        previous_loader = self.test_loader
+        previous_folder = getattr(self, "test_example_folder", None)
+        self.test_loader = loader
+        self.test_example_folder = example_folder or prefix
+        try:
+            for callback in self.callbacks:
+                callback.on_test_begin(self)
 
-        results = {
-            f"test_{key}": value
-            for key, value in results.items()
-        }
+            results = {
+                f"{prefix}_{key}": _stored_metric(value)
+                for key, value in self.evaluator.evaluate(self.model, loader).items()
+            }
+            for name, processor in self.postprocessors:
+                processed = self.evaluator.evaluate(
+                    self.model,
+                    loader,
+                    postprocessor=processor,
+                )
+                for key, value in processed.items():
+                    if key == "loss":
+                        continue
+                    results[f"{prefix}_post_{name}_{key}"] = _stored_metric(value)
 
-        for callback in self.callbacks:
-            callback.on_test_end(self, results)
+            for callback in self.callbacks:
+                callback.on_test_end(self, results)
+            return results
+        finally:
+            self.test_loader = previous_loader
+            self.test_example_folder = previous_folder
 
-        return results
-    
-    
     def save_model(self, path : str):
         """Method to save the model
 
         Args:
             path (str): Path to save the model
         """
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         torch.save(self.model.state_dict(), path)
+        
     def get_history(self):
         """Method to get the training history
 
@@ -248,6 +281,13 @@ class Trainer:
             History: The training history object.
         """
         return self.history
+
+
+def _stored_metric(value):
+    """Copy a metric so a later evaluation pass cannot overwrite it."""
+    if torch.is_tensor(value):
+        return value.detach().clone()
+    return value
             
         
         

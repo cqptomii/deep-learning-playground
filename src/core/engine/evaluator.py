@@ -11,15 +11,20 @@ class Evaluator:
         self.device = device
 
     @torch.no_grad() ## Disable gradient computation for evaluation 
-    def evaluate(self, model, dataloader) -> dict:
-        """_summary_
+    def evaluate(self, model, dataloader, postprocessor=None) -> dict:
+        """Score one data split.
+
+        The loss always uses the raw logits. When ``postprocessor`` is set,
+        the metrics instead read the post-processed class map.
 
         Args:
-            model (_type_): _description_
-            dataloader (_type_): _description_
+            model: Model set to eval by this method.
+            dataloader: Batches of inputs and targets.
+            postprocessor: Optional callable applied to the model output
+                before the metrics. It returns a class map.
 
         Returns:
-            dict: _description_
+            dict: ``loss`` and one entry per test metric.
         """
         model.eval()
 
@@ -43,10 +48,17 @@ class Evaluator:
             ## Update the total loss and total samples
             total_loss += loss.item() * batch_size
             total_samples += batch_size
+
+            metric_outputs = outputs
+            if postprocessor is not None:
+                metric_outputs = _scores_from_labels(
+                    postprocessor.apply(outputs),
+                    outputs.shape[1],
+                )
             
             ## Update the metrics for the evaluation
             for metric in self.task.test_metrics:
-                metric.update(outputs, batch)
+                metric.update(metric_outputs, batch)
 
         if total_samples == 0:
             raise ValueError("No samples were processed.")
@@ -60,3 +72,22 @@ class Evaluator:
             results[metric.metric_name] = metric.compute()
         
         return results
+
+
+def _scores_from_labels(labels: torch.Tensor, class_count: int) -> torch.Tensor:
+    """Build class scores whose argmax is exactly ``labels``."""
+    if labels.ndim != 3:
+        raise ValueError(
+            "A post-processed batch must have shape (N, H, W). "
+            f"Got {tuple(labels.shape)}."
+        )
+    scores = torch.zeros(
+        labels.shape[0],
+        class_count,
+        labels.shape[1],
+        labels.shape[2],
+        device=labels.device,
+        dtype=torch.float32,
+    )
+    scores.scatter_(1, labels.long().unsqueeze(1), 1.0)
+    return scores
