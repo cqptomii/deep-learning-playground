@@ -1,9 +1,6 @@
-from dataclasses import dataclass
-
 from .base import CallbackConfig
 
 
-@dataclass
 class EarlyStoppingConfig(CallbackConfig):
     name: str = "early_stopping"
     mode: str = "min"

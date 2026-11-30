@@ -10,6 +10,7 @@ from .optimizer import (
 from .callback import (
     CallbackConfig,
     EarlyStoppingConfig,
+    MaskExampleConfig,
     MetricLoggerConfig,
     ModelCheckpointConfig,
     ProgressCallbackConfig,
@@ -66,6 +67,7 @@ __all__ = [
     "LBFGSConfig",
     "ImageDatasetConfig",
     "SegmentationDataConfig",
+    "MaskExampleConfig",
     "MetricLoggerConfig",
     "MetricConfig",
     "ModelConfig",
