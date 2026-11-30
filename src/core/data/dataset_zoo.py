@@ -1,8 +1,78 @@
-from torchvision import datasets
-from torch.utils.data import DataLoader
-import torch
+import inspect
 from typing import Any, Callable, Tuple
+
+from torch.utils.data import DataLoader
+from torchvision import datasets
+
 from .splitter import SplitterRegistry
+from .vision import ApplyTransform, InstanceSegmentationMask, SemanticSegmentationMask
+
+
+def _accepts(dataset_class, name: str) -> bool:
+    """Return whether a dataset constructor accepts a parameter.
+
+    Args:
+        dataset_class: Dataset constructor.
+        name (str): Parameter name.
+
+    Returns:
+        bool: True when the parameter is explicit or the constructor accepts
+        arbitrary keywords.
+    """
+    parameters = inspect.signature(dataset_class.__init__).parameters
+    if name in parameters:
+        return True
+    return any(
+        parameter.kind is inspect.Parameter.VAR_KEYWORD
+        for parameter in parameters.values()
+    )
+
+
+def _dataset_kwargs(dataset_class, train: bool, target_type: str | None) -> dict:
+    """Build the split and target arguments accepted by one dataset class.
+
+    Datasets such as CIFAR expose ``train``. Oxford-IIIT Pet exposes ``split``
+    and ``target_types`` instead.
+
+    Args:
+        dataset_class: Dataset constructor.
+        train (bool): True for the training portion and False for the test portion.
+        target_type (str | None): ``segmentation`` or ``mask`` requests mask targets.
+
+    Returns:
+        dict: Keyword arguments for the dataset constructor.
+    """
+    kwargs = {}
+    if _accepts(dataset_class, "train"):
+        kwargs["train"] = train
+    elif _accepts(dataset_class, "split"):
+        split_parameter = inspect.signature(dataset_class.__init__).parameters["split"]
+        if train and split_parameter.default == "trainval":
+            kwargs["split"] = "trainval"
+        else:
+            kwargs["split"] = "train" if train else "test"
+    if target_type in {"segmentation", "mask"} and _accepts(dataset_class, "target_types"):
+        kwargs["target_types"] = "segmentation"
+    return kwargs
+
+
+def _prepare_mask_dataset(dataset, transform, annotation_type: str | None, class_map: dict | None):
+    """Apply a joint image and mask transform, then normalize the mask ids.
+
+    Args:
+        dataset: Source of image and mask pairs.
+        transform: Transform called with both the image and the mask.
+        annotation_type (str | None): ``semantic`` or ``instance``. A missing
+            value selects a semantic mask.
+        class_map (dict | None): Source ids rewritten for a semantic mask.
+
+    Returns:
+        Dataset: The wrapped dataset.
+    """
+    prepared = ApplyTransform(dataset, transform, target_type="mask")
+    if annotation_type == "instance":
+        return InstanceSegmentationMask(prepared)
+    return SemanticSegmentationMask(prepared, class_map=class_map)
 
 
 class DatasetZoo:
@@ -65,6 +135,7 @@ class DatasetZoo:
         download: bool = False,
         validation_ratio: Tuple[float, float] = (0.7, 0.15),
         split_strategy: str = "random",
+        random_seed: int | None = None,
         **dataset_kwargs: Any,
     ) -> tuple[DataLoader, DataLoader, DataLoader]:
         """ Get DataLoaders for the specified dataset, splitting it into training, validation, and test sets.
@@ -102,34 +173,61 @@ class DatasetZoo:
         ## Get the transforms from the dataset_kwargs if they exist
         train_transform = dataset_kwargs.pop("train_transform", None)
         eval_transform = dataset_kwargs.pop("eval_transform", None)
+        target_type = dataset_kwargs.pop("target_type", None)
+        annotation_type = dataset_kwargs.pop("annotation_type", None)
+        class_map = dataset_kwargs.pop("class_map", None)
+        uses_mask = target_type in {"segmentation", "mask"} or annotation_type in {
+            "semantic",
+            "instance",
+        }
 
         ## Apply the transforms to the datasets
         train_dataset = dataset_class(
             root=root,
-            train=True,
             download=download,
+            **_dataset_kwargs(dataset_class, train=True, target_type=target_type),
             **dataset_kwargs,
         )
 
         test_dataset = dataset_class(
             root=root,
-            train=False,
             download=download,
+            **_dataset_kwargs(dataset_class, train=False, target_type=target_type),
             **dataset_kwargs,
         )
         
         ## Split the train dataset into train and validation subsets
-        splitter = SplitterRegistry.build(split_strategy)
+        splitter = SplitterRegistry.build(split_strategy, random_seed=random_seed)
         train_subset, validation_subset, _held_out = splitter.split(
             train_dataset,
             split_ratio,
         )[0]
 
-        if train_transform is not None:
-            train_subset.dataset.transform = train_transform
-        if eval_transform is not None:
-            validation_subset.dataset.transform = eval_transform
-            test_dataset.transform = eval_transform
+        if uses_mask:
+            train_subset = _prepare_mask_dataset(
+                train_subset,
+                train_transform,
+                annotation_type,
+                class_map,
+            )
+            validation_subset = _prepare_mask_dataset(
+                validation_subset,
+                eval_transform,
+                annotation_type,
+                class_map,
+            )
+            test_dataset = _prepare_mask_dataset(
+                test_dataset,
+                eval_transform,
+                annotation_type,
+                class_map,
+            )
+        else:
+            if train_transform is not None:
+                train_subset.dataset.transform = train_transform
+            if eval_transform is not None:
+                validation_subset.dataset.transform = eval_transform
+                test_dataset.transform = eval_transform
                         
         return (
             DataLoader(
