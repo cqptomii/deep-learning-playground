@@ -45,6 +45,7 @@ def _dataset_kwargs(dataset_class, train: bool, target_type: str | None) -> dict
     kwargs = {}
     if _accepts(dataset_class, "train"):
         kwargs["train"] = train
+        
     elif _accepts(dataset_class, "split"):
         split_parameter = inspect.signature(dataset_class.__init__).parameters["split"]
         if train and split_parameter.default == "trainval":
@@ -173,9 +174,14 @@ class DatasetZoo:
         ## Get the transforms from the dataset_kwargs if they exist
         train_transform = dataset_kwargs.pop("train_transform", None)
         eval_transform = dataset_kwargs.pop("eval_transform", None)
+        
+        ## Get the target_type and annotation_type from the dataset_kwargs if they exist
         target_type = dataset_kwargs.pop("target_type", None)
         annotation_type = dataset_kwargs.pop("annotation_type", None)
+        
+        ## Get the class_map from the dataset_kwargs if it exists
         class_map = dataset_kwargs.pop("class_map", None)
+        ## Choose whether to use a mask based on the target_type and annotation_type
         uses_mask = target_type in {"segmentation", "mask"} or annotation_type in {
             "semantic",
             "instance",
@@ -203,6 +209,7 @@ class DatasetZoo:
             split_ratio,
         )[0]
 
+        ## Prepare the masks if the dataset uses masks
         if uses_mask:
             train_subset = _prepare_mask_dataset(
                 train_subset,
@@ -223,12 +230,14 @@ class DatasetZoo:
                 class_map,
             )
         else:
+            ## Apply the transforms to the datasets if they exist
             if train_transform is not None:
                 train_subset.dataset.transform = train_transform
             if eval_transform is not None:
                 validation_subset.dataset.transform = eval_transform
                 test_dataset.transform = eval_transform
-                        
+        
+        ## Return the DataLoaders for the train, validation, and test datasets      
         return (
             DataLoader(
                 train_subset,

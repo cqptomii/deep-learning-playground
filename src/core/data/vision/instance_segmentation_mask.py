@@ -54,7 +54,10 @@ class InstanceSegmentationMask(Dataset):
         if isinstance(masks, list):
             return _encode_binary_masks(masks)
 
+        ## Convert the mask to a long tensor mask
         mask = to_long_mask(masks)
+        
+        ## Convert a 3D mask to a 2D instance-id map if it is binary
         if mask.ndim == 2:
             return mask
         if mask.ndim == 3 and mask.shape[0] > 1 and _is_binary(mask):
