@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Callable, Dict
+from typing import Callable, Dict
 
 from .base_visualizer import BaseVisualizer
 from .confusion_matrix_visualizer import ConfusionMatrixVisualizer
@@ -8,38 +8,31 @@ from .f1_score_visualizer import F1ScoreVisualizer
 from .training_curve_visualizer import TrainingCurveVisualizer
 from .utils import create_default_visualizers
 
-if TYPE_CHECKING:
-    from ..tasks import BaseTask
-
 VISUALIZERS_REGISTRY : Dict[str, Callable] = {
     "training_curve": TrainingCurveVisualizer,
     "confusion_matrix": ConfusionMatrixVisualizer,
     "f1_score": F1ScoreVisualizer
 }
 
-def process_visualizers(visualizers_config: dict) -> list[BaseVisualizer]:
-    """Method to create each visualizers provided by the user in config and default visualizers based on the metrics used in the task.
+def process_visualizers(
+    visualizers_config: dict | None = None,
+    metric_names: list[str] | None = None,
+) -> list[BaseVisualizer]:
+    """Create the default visualizers and the ones requested in the configuration.
 
     Args:
-        visualizers_config (list): A list of visualizer configurations specified by the user.
-        task (BaseTask): The task instance containing the metrics used for training and validation.
+        visualizers_config: Mapping of visualizer name to its parameters.
+            ``None`` or an empty mapping keeps only the default visualizers.
+        metric_names: Metric names computed by the task, without a split prefix.
+            They select the default metric curves.
 
     Returns:
-        list[BaseVisualizer]: A list of visualizer instances, including both user-specified and default visualizers.
+        list[BaseVisualizer]: Default visualizers followed by the configured ones.
     """
-    
-    visualizers = []
-    
-    ## Create default visualizers
-    default_visualizers = create_default_visualizers()
-    
-    ## Add default visualizers to the list
-    visualizers.extend(default_visualizers)
-    
-    
-    ##
-    ## Process the visualizers provided by the user
-    ##
+    visualizers = list(create_default_visualizers(metric_names))
+    if not visualizers_config:
+        return visualizers
+
     try:
         for visualizer_name, visualizer_config in visualizers_config.items():
 
