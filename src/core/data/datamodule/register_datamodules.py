@@ -99,6 +99,20 @@ def build_torch_datamodule(config):
     _require_data_path(config)
     library = "torchvision" if "vision" in config.type else "torch"
     validation_ratio = getattr(config, "validation_ratio", (0.7, 0.15))
+    
+    dataset_kwargs = {}
+    
+    if config.target_type:
+        dataset_kwargs["target_type"] = config.target_type
+    
+    annotation_type = getattr(config, "annotation_type", None)
+    if annotation_type is not None:
+        dataset_kwargs["annotation_type"] = annotation_type
+    
+    class_map = getattr(config, "class_map", None)
+    if class_map is not None:
+        dataset_kwargs["class_map"] = class_map
+    
     loaders = DatasetZoo.get_dataloaders(
         dataset_name=config.name,
         library=library,
@@ -108,8 +122,10 @@ def build_torch_datamodule(config):
         download=config.download,
         validation_ratio=validation_ratio,
         split_strategy=config.splitting.strategy,
+        random_seed=config.splitting.random_seed,
         train_transform=config.train_transform,
         eval_transform=config.eval_transform,
+        **dataset_kwargs,
     )
     return PreparedDataModule(
         loaders,
