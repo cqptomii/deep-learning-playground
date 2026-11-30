@@ -20,6 +20,10 @@ class IOUMetric(BaseMetric):
 
     @property
     def metric_name(self):
+        if self.average == "macro":
+            return "miou"
+        if self.average == "weighted":
+            return "weighted_iou"
         return "iou"
 
     def reset(self):
