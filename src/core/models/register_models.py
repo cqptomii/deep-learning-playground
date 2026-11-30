@@ -1,6 +1,7 @@
-from ..configs.model import CustomModelConfig, TorchvisionModelConfig
+from ..configs.model import CustomModelConfig, TorchvisionModelConfig, UNetModelConfig
 from .model_registry import MODEL_REGISTRY, ModelRegistry
 from .model_zoo import ModelZoo
+from .segmentation.unet.builder import UNetBuilder
 
 _REGISTERED = False
 
@@ -83,8 +84,28 @@ def build_custom_model(config: CustomModelConfig):
     )
 
 
+def build_unet_model(config: UNetModelConfig):
+    """Build a UNet from its encoder and decoder configuration.
+
+    Args:
+        config (UNetModelConfig): Validated UNet configuration. ``encoder`` and
+            ``decoder`` are built by their own builders.
+
+    Returns:
+        torch.nn.Module: The constructed segmentation model.
+    """
+    return UNetBuilder().build(
+        {
+            "encoder": config.encoder,
+            "decoder": config.decoder,
+            "num_classes": config.num_classes,
+            "use_skip_connections": config.use_skip_connections,
+        }
+    )
+
+
 def register_models() -> None:
-    """Register the ``torchvision`` and ``custom`` model sources.
+    """Register the ``torchvision``, ``custom`` and ``unet`` model sources.
 
     A second call does nothing.
     """
@@ -98,4 +119,5 @@ def register_models() -> None:
         build_torchvision_model,
     )
     ModelRegistry.register("custom", CustomModelConfig, build_custom_model)
+    ModelRegistry.register("unet", UNetModelConfig, build_unet_model)
     _REGISTERED = True

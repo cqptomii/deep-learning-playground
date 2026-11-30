@@ -3,6 +3,11 @@ from ...core.encoder import BaseEncoder
 from ...core.decoder import BaseDecoder
 
 class UNet(nn.Module):
+    """Segment an image with an encoder, a decoder and a linear head.
+
+    The decoder is responsible for restoring the input resolution. The head
+    only maps the decoded channels to the class logits.
+    """
 
     def __init__(
         self,
@@ -35,5 +40,10 @@ class UNet(nn.Module):
         )
 
         output = self.segmentation_head(decoded)
+        if output.shape[-2:] != input_size:
+            raise ValueError(
+                "The decoder must restore the input resolution. "
+                f"Got {tuple(output.shape[-2:])} for an input of {tuple(input_size)}."
+            )
 
         return output
