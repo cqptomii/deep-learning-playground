@@ -1,9 +1,10 @@
 from ..loss_registry import get_loss_fn
 from ..metrics import get_metrics
-from ..configs import ClassificationTaskConfig, SegmentationTaskConfig
+from ..configs import ClassificationTaskConfig, SegmentationTaskConfig, DiffusionTaskConfig
 from .base_task import BaseTask
 from .classification_task import ClassificationTask
 from .segmentation_task import SegmentationTask
+from .diffusion_task import DiffusionTask
 from .task_registry import TaskRegistry
 
 __version__ = "1.0.0"
@@ -57,6 +58,11 @@ def register_tasks() -> None:
         "segmentation",
         SegmentationTaskConfig,
         _task_factory(SegmentationTask),
+    )
+    TaskRegistry.register(
+        "diffusion",
+        DiffusionTaskConfig,
+        _task_factory(DiffusionTask),
     )
     _REGISTERED = True
 
