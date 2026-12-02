@@ -26,6 +26,7 @@ class NoiseSchedule(ABC):
         alphas = 1.0 - betas
         
         alphas_cumprod = torch.cumprod(alphas, dim=0)
+        # The leading one represents alpha_bar at t=-1, before the first noising step.
         alphas_cumprod_prev = torch.cat([
             torch.ones(1, device=betas.device), alphas_cumprod[:-1]
         ])
@@ -35,7 +36,7 @@ class NoiseSchedule(ABC):
         sqrt_recip_alphas = torch.sqrt(1.0 / alphas)
         
         sqrt_one_minus_alphas_cumprod = torch.sqrt(1.0 - alphas_cumprod)
-        posterior_variance = betas * (1.0 - alphas_cumprod[:-1]) / (1.0 - alphas_cumprod)
+        posterior_variance = betas * (1.0 - alphas_cumprod_prev) / (1.0 - alphas_cumprod)
         
         return {
             "betas": betas,

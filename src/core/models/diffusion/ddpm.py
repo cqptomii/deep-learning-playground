@@ -20,17 +20,17 @@ class DDPM:
 
         Args:
             constant (torch.Tensor): The constant tensor from which to extract values
-            x_shape (torch.tensor): The shape of the input batch data
+            x_shape (torch.Size): The shape of the input batch data
             batch_t (_type_): The time steps for each sample in the batch.
         """
         
         ## Get the shape of the input batch data
-        batch_size = x_shape.shape[0]
+        batch_size = x_shape[0]
         
         ## Extract the relevant values from the constant tensor based on the time steps
-        out = constant.gather(-1, batch_t.cpu())
+        out = constant.gather(0, batch_t.cpu())
         
-        return out.reshape(batch_size, *((1,) * (len(x_shape.shape) - 1))).to(x_shape.device)
+        return out.reshape(batch_size, *((1,) * (len(x_shape) - 1))).to(batch_t.device)
     
     def forward(self, batch_x_0, batch_t, noise = None):
         """Forward method of the diffusion model
