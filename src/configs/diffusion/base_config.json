@@ -1,0 +1,40 @@
+{
+    "batch_size": 16,
+    "epochs": 3,
+    "device": "cuda",
+    "use_grad_clip": false,
+    "num_workers": 4,
+    "output_dir": "./outputs",
+    "dataset": "diffusion/cifar10_diffusion.json",
+    "model": "diffusion/cifar10_diffusion_model.json",
+    "data_augmentation": {
+        "train": null,
+        "validation": null
+    },
+    "task" : {
+        "type": "diffusion",
+        "loss_fn": "smooth_l1",
+        "metrics": {
+            "train": [],
+            "test": []
+        }
+    },
+    "optimizer": {
+        "type": "adam",
+        "lr": 0.001
+    },
+    "scheduler": null,
+    "visualizers": {},
+    "callbacks" : {
+        "model_checkpoint": {
+            "save_dir": "checkpoints",
+            "monitor": "val_loss",
+            "mode": "min"
+        },
+        "early_stopping": {
+            "monitor": "val_loss",
+            "patience": 5,
+            "mode": "min"
+        }
+    }
+}

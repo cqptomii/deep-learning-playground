@@ -32,7 +32,7 @@ from .scheduler import (
     SchedulerConfig,
     StepLRConfig,
 )
-from .task import ClassificationTaskConfig, TaskConfig, SegmentationTaskConfig
+from .task import ClassificationTaskConfig, TaskConfig, SegmentationTaskConfig, DiffusionTaskConfig
 from .model import (
     CustomModelConfig,
     ModelConfig,
@@ -48,6 +48,9 @@ from .dataset import (
     TorchDatasetConfig,
     TorchvisionDatasetConfig,
 )
+
+from .base_config import BaseConfig
+from .environment_config import EnvironmentConfig
 
 __all__ = [
     "AdagradConfig",
@@ -90,4 +93,7 @@ __all__ = [
     "UNetModelConfig",
     "VisualizationCallbackConfig",
     "SegmentationTaskConfig",
+    "DiffusionTaskConfig",
+    "BaseConfig",
+    "EnvironmentConfig"
 ]

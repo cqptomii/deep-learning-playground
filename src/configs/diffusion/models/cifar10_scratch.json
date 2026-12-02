@@ -1,0 +1,17 @@
+{
+        "name": "unet",
+        "type": "unet",
+        "use_skip_connections": true,
+        "use_pretrained": "scratch",
+        "weights": {
+            "name": "",
+            "weight_path": null
+        },
+        "encoder": {
+            "type": "unet",
+            "input_channels": 3
+        },
+        "decoder": {
+            "type": "unet"
+        }
+    }
