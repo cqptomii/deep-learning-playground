@@ -118,7 +118,6 @@ class Parser:
         config["device"] = config.get("device", "cpu") ## By default use CPU        
         config["optimizer"] = config.get("optimizer", {"name": "adam", "lr": 0.001})
         config["output_dir"] = config.get("output_dir", "./outputs/")
-        config["compute_visualizations"] = config.get("compute_visualizations", False)
         config["callbacks"] = config.get("callbacks", {"early_stopping": {"monitor": "val_loss"}})
         config["scheduler"] = config.get("scheduler", {})
             
