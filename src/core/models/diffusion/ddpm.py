@@ -1,3 +1,112 @@
+from .schedules.noise_schedule import NoiseSchedule
+import torch
+from tqdm import tqdm
+
 class DDPM:
-    def __init__(self, scheduler):
-        pass
+
+    def __init__(self, scheduler : NoiseSchedule):
+        """DDPM constructor
+
+        Args:
+            scheduler (NoiseSchedule): Scheduler instance that defines the noise schedule for the diffusion process
+        """
+        self.scheduler = scheduler
+        
+        ## Compute the constants for the diffusion process based on the scheduler
+        self.diffusion_constants = scheduler.get_alpha_beta()              
+    
+    def _extract(self, constant, x_shape, batch_t):
+        """Extract the relevant information from the constant tensor
+
+        Args:
+            constant (torch.Tensor): The constant tensor from which to extract values
+            x_shape (torch.tensor): The shape of the input batch data
+            batch_t (_type_): The time steps for each sample in the batch.
+        """
+        
+        ## Get the shape of the input batch data
+        batch_size = x_shape.shape[0]
+        
+        ## Extract the relevant values from the constant tensor based on the time steps
+        out = constant.gather(-1, batch_t.cpu())
+        
+        return out.reshape(batch_size, *((1,) * (len(x_shape.shape) - 1))).to(x_shape.device)
+    
+    def forward(self, batch_x_0, batch_t, noise = None):
+        """Forward method of the diffusion model
+
+        Args:
+            batch_x_0 (_type_): The input batch data
+            batch_t (_type_): The time steps for each sample in the batch.
+            noise (_type_, optional): The noise to be added to the input data. Defaults to None.
+        """
+        
+        ## Generate the noise if not provided
+        if noise is None:
+            noise = torch.randn_like(batch_x_0)
+        
+        ## Extract alpha_t from the diffusion constants 
+        sqrt_alphas_cumprod_t = self._extract(self.diffusion_constants['sqrt_alphas_cumprod'], batch_x_0.shape, batch_t)
+        sqrt_one_minus_alphas_cumprod_t = self._extract(self.diffusion_constants['sqrt_one_minus_alphas_cumprod'], batch_x_0.shape, batch_t)
+        
+        return sqrt_alphas_cumprod_t * batch_x_0 + sqrt_one_minus_alphas_cumprod_t * noise
+        
+
+    @torch.no_grad()
+    def p_sample(self, batch_x_t, predicted_noise, batch_t):
+        """Calculate the probability p_theta(x_t-1, x_t) which is represented as A Gaussian distribution
+
+        Args:
+            batch_x_t (_type_): the input batch data at time step t
+            predicted_noise (_type_): The predicted noise for the input batch data at time step t
+            batch_t (_type_): the time steps for each sample in the batch.
+        """
+        
+        ## Extract the constants for the calculation of p_theta(x_t-1, x_t)
+        beta_t = self._extract(self.diffusion_constants['betas'], batch_x_t.shape, batch_t)
+        sqrt_recipe_alpha = self._extract(self.diffusion_constants['sqrt_recip_alphas'], batch_x_t.shape, batch_t)
+        sqrt_one_minus_alphas_cumprod_t = self._extract(self.diffusion_constants['sqrt_one_minus_alphas_cumprod'], batch_x_t.shape, batch_t)
+        
+        ## Calculate the mean of the Gaussian distribution
+        mean = sqrt_recipe_alpha * (batch_x_t - (beta_t * predicted_noise) / sqrt_one_minus_alphas_cumprod_t)
+
+        ## Create a tensor to hold the predicted images
+        predicted_image = torch.zeros(batch_x_t.shape).to(batch_x_t.device)
+        
+        ## Get the indices where batch_t is zero to avoid to add noise into the final image
+        t_zero_index = (batch_t == torch.zeros(batch_t.shape).to(batch_x_t.device))
+
+        ## Extract the posterior variance for the calculation of p_theta(x_t-1, x_t)
+        posterior_variance_t = self._extract(self.diffusion_constants['posterior_variance'], batch_x_t.shape, batch_t)
+        noise = torch.randn_like(batch_x_t)
+        
+        ## Add noise to the predicted image based on the posterior variance and the time step
+        predicted_image[~t_zero_index] = mean[~t_zero_index] + torch.sqrt(posterior_variance_t[~t_zero_index]) * noise[~t_zero_index]
+        ## For the image at t=0, we just take the mean value
+        predicted_image[t_zero_index] = mean[t_zero_index]
+        
+        return predicted_image
+    
+    def sampling(self, model, shape : torch.Size, device : str):
+        """Sampling method to generate images from the diffusion model
+
+        Args:
+            model (_type_): The model used to predict the noise for the input batch data
+            shape (torch.Size): The shape of the input batch data
+            device (str): The device on which the tensors are located
+        """
+        
+        ## Initialize the batch data with random noise
+        batch_x_t = torch.randn(shape).to(device)
+        
+        ## Iterate over the time steps in reverse order to generate images
+        for t in tqdm(reversed(range(0, self.scheduler.T)), desc="Sampling", total=self.scheduler.T, unit="step"):
+            batch_t = torch.full((shape[0],), t, dtype=torch.long).to(device)
+            
+            ## Predict the noise for the current batch data using the model
+            predicted_noise = model(batch_x_t, batch_t)
+            
+            ## Calculate p_theta(x_t-1, x_t) to get the predicted image at time step t-1
+            batch_x_t = self.p_sample(batch_x_t, predicted_noise, batch_t)
+        
+        return batch_x_t
