@@ -7,10 +7,42 @@ from .segmentation_task import SegmentationTask
 from .diffusion_task import DiffusionTask
 from .task_registry import TaskRegistry
 
+from ..models.diffusion import LinearSchedule, CosineSchedule, DDPM, DDIM
+
 __version__ = "1.0.0"
 
 _REGISTERED = False
 
+
+def _build_diffusion_process(config):
+    """Function to build the diffusion architecture class based on the config
+
+    Args:
+        config (dict): Config dictionary which contains the architecture and schedule type
+    """
+    process = config.process
+    
+    
+    ## Create the sampling schedule
+    schedule_config = process.schedule
+    schedule_name = schedule_config.pop("name").lower()
+    if schedule_name == "linear":
+        schedule = LinearSchedule(**schedule_config)
+    elif schedule_name == "cosine":
+        schedule = CosineSchedule(**schedule_config)
+    else:
+        raise ValueError(f"Unknown schedule type: {config.schedule}")
+    
+    
+    ## Create the diffusion architecture
+    if process.architecture == "ddpm":
+        architecture = DDPM(schedule=schedule)
+    elif process.architecture == "ddim":
+        architecture = DDIM(schedule=schedule)
+    else:
+        raise ValueError(f"Unknown architecture type: {config.architecture}")
+
+    return architecture
 
 def _task_factory(task_class):
     """Return a factory that resolves metrics and the loss before creating the task.
@@ -31,11 +63,20 @@ def _task_factory(task_class):
         Returns:
             The task instance.
         """
-        return task_class(
-            train_metrics=get_metrics(config.train_metrics),
-            test_metrics=get_metrics(config.test_metrics),
-            loss_fn=get_loss_fn(config.loss_fn),
-        )
+        
+        if config.type == "diffusion":
+            return task_class(
+                train_metrics=get_metrics(config.train_metrics),
+                test_metrics=get_metrics(config.test_metrics),
+                loss_fn=get_loss_fn(config.loss_fn),
+                process=_build_diffusion_process(config=config.process)
+            )
+        else:
+            return task_class(
+                train_metrics=get_metrics(config.train_metrics),
+                test_metrics=get_metrics(config.test_metrics),
+                loss_fn=get_loss_fn(config.loss_fn),
+            )
 
     return factory
 
