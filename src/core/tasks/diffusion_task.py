@@ -1,15 +1,31 @@
 from .base_task import BaseTask
 import torch
-from ..models.diffusion import DDPM
+from torch import nn
+from typing import List
+from ..metrics import BaseMetric
+from ..models.diffusion import DDPM, NoiseSchedule
 
 class DiffusionTask(BaseTask):
-    def __init__(self, scheduler, architecture : DDPM):
+    def __init__(self, 
+                train_metrics : List[BaseMetric], 
+                test_metrics : List[BaseMetric],
+                loss_fn,
+                schedule : NoiseSchedule, 
+                architecture : DDPM
+    ):
         """Diffusion Task constructor function
 
         Args:
             scheduler (BaseScheduler): An instance of a scheduler that defines the diffusion process
         """
-        self.scheduler = scheduler
+        ## Call the constructor of the BaseTask class to initialize the task with the provided metrics and loss function
+        super().__init__(
+            train_metrics, 
+            test_metrics, 
+            loss_fn
+        )
+        
+        self.schedule = schedule
         self.architecture = architecture
     
     def to_device(self, batch, device):
