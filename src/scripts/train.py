@@ -1,16 +1,90 @@
 from core.callback import CallbackRegistry
+from core.postprocessing import build_postprocessor
 from core.data.datamodule import DataModuleBuilder
-from core.data.vision import build_split_transforms
+from core.data.datasets import DatasetBuilder
+from core.data.vision import ApplyTransform, build_segmentation_transforms, build_split_transforms
 from core.engine import Trainer
 from core.models import ModelRegistry
 from core.optimizer import OptimizerRegistry
 from core.scheduler import SchedulerRegistry
 from core.tasks import TaskRegistry
 from core.visualization import process_visualizers
+from core.configs import EnvironmentConfig
 import os
 import torch
+from torch.utils.data import DataLoader
 
-def train(environment : dict):
+def _build_custom_test_loader(environment: dict):
+    """Build a loader that scores every image of the custom test folder.
+
+    The folder is not split. Masks are RGB and the label file supplies the
+    color of each class. The evaluation resize is the same as validation.
+
+    Args:
+        environment: Training configuration. ``custom_test`` holds the folder,
+            the color map, and the evaluation transforms.
+
+    Returns:
+        DataLoader | None: The full custom set, or None when it is not configured.
+    """
+    config = environment.get("custom_test")
+    if not config:
+        return None
+
+    _, eval_transform = build_segmentation_transforms(None, config.get("augmentation"))
+    dataset = DatasetBuilder.build({
+        "type": "segmentation",
+        "root": config["data_path"],
+        "annotation_type": "semantic",
+        "annotation_format": "rgb_mask",
+        "image_dir": config.get("image_dir", "images"),
+        "mask_dir": config.get("mask_dir", "masks"),
+        "color_to_id": config["color_to_id"],
+    })
+    return DataLoader(
+        ApplyTransform(dataset, eval_transform, target_type="mask"),
+        batch_size=environment.get("batch_size") or 1,
+        shuffle=False,
+        num_workers=environment.get("num_workers", 0),
+    )
+def _build_postprocessors(config):
+    """Build one processor per morphological operation to compare.
+
+    A ``compare`` list scores each operation on its own. Without it, a single
+    ``operations`` pipeline is scored as one post-processing.
+    """
+    if not config:
+        return []
+
+    compare = config.get("compare")
+    if compare:
+        shared = {
+            key: value
+            for key, value in config.items()
+            if key not in {"compare", "operations", "name"}
+        }
+        processor_name = config.get("name", "morphology")
+        return [
+            (
+                operation,
+                build_postprocessor(
+                    {"name": processor_name, "operations": [operation], **shared}
+                ),
+            )
+            for operation in compare
+        ]
+
+    operations = config.get("operations")
+    if not operations:
+        return []
+    if isinstance(operations, str):
+        label = operations
+    else:
+        label = "_".join(operations)
+    return [(label, build_postprocessor(config))]
+
+
+def train(environment : EnvironmentConfig):
     """
     Train the model based on the provided environment.
 
@@ -23,19 +97,19 @@ def train(environment : dict):
     
     ### Extract Hyperparameters and configurations from the environment
     
-    BATCH_SIZE = environment.get("batch_size")
-    EPOCHS = environment.get("epochs")
-    DEVICE = environment.get("device")
+    BATCH_SIZE = environment.batch_size
+    EPOCHS = environment.epochs
+    DEVICE = environment.device
+    USE_GRAD_CLIP = environment.use_grad_clip
+    NUM_WORKERS = environment.num_workers
 
     ## Check if the device is available
     if DEVICE == "cuda" and not torch.cuda.is_available():
         print("CUDA is not available. Training on CPU.")
         DEVICE = "cpu"
     
-    USE_GRAD_CLIP = environment.get("use_grad_clip", False)
-    
     ## Setup the output_dir
-    OUTPUT_DIR = environment.get("output_dir")
+    OUTPUT_DIR = environment.output_dir
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     
     LOG_DIR = os.path.join(OUTPUT_DIR, "logs")
@@ -48,7 +122,7 @@ def train(environment : dict):
     ## Task Creation
     ##
     
-    task_config = environment.get("task")
+    task_config = environment.task
     
     ### Create the task based on the configuration
     task = TaskRegistry.build(task_config)
@@ -58,15 +132,29 @@ def train(environment : dict):
     ##
     
     ## Create the dataset based on the configuration
-    augmentation = environment.get("data_augmentation", {})
-    train_transform, eval_transform = build_split_transforms(
-        augmentation.get("train"),
-        augmentation.get("validation"),
+    augmentation = environment.data_augmentation
+    dataset_source = environment.dataset
+    
+    ## Build the train and evaluation transforms based on the dataset type
+    uses_joint_mask_transforms = (
+        dataset_source.get("type") == "segmentation"
+        or dataset_source.get("target_type") in {"segmentation", "mask"}
     )
+    if uses_joint_mask_transforms:
+        train_transform, eval_transform = build_segmentation_transforms(
+            augmentation.get("train"),
+            augmentation.get("validation"),
+        )
+    else:
+        train_transform, eval_transform = build_split_transforms(
+            augmentation.get("train"),
+            augmentation.get("validation"),
+        )
+    
     dataset_config = {
-        **environment["dataset"],
+        **environment.dataset,
         "batch_size": BATCH_SIZE,
-        "num_workers": environment.get("num_workers", 0),
+        "num_workers": NUM_WORKERS,
         "train_transform": train_transform,
         "eval_transform": eval_transform,
     }
@@ -82,7 +170,7 @@ def train(environment : dict):
     ##
     
     ## Create the model based on the configuration
-    model_config : dict = environment.get("model", {})
+    model_config : dict = environment.model
     model = ModelRegistry.build(model_config)
     
     ##
@@ -90,7 +178,7 @@ def train(environment : dict):
     ##
     
     ## Create the optimizer
-    optimizer_config = environment.get("optimizer")
+    optimizer_config = environment.optimizer
     
     optimizer = OptimizerRegistry.build(
         optimizer_config,
@@ -98,7 +186,7 @@ def train(environment : dict):
     )
     
     ## Create the scheduler if it's provided
-    scheduler_config = environment.get("scheduler", {})
+    scheduler_config = environment.scheduler
     if scheduler_config:
         scheduler = SchedulerRegistry.build(
             scheduler_config,
@@ -110,14 +198,19 @@ def train(environment : dict):
         scheduler = None
         
     
-    ## Create visualizers based on the configuration
-    visualization = environment.get("visualizers")
-    visualization = process_visualizers(visualization)
+    ## Create visualizers based on the configuration and the task metrics
+    metric_names = [
+        metric.metric_name
+        for metric in (*task.train_metrics, *task.test_metrics)
+    ]
+    visualization = process_visualizers(
+        environment.visualizers,
+        metric_names,
+    )
     
-    ## Create callbacks 
-    callbacks = environment.get("callbacks")
+    ## Create callbacks. Mask examples land in the run output directory.
     callbacks = CallbackRegistry.build_all(
-        callbacks,
+        environment.callbacks,
         visualizers=visualization,
         save_path=VISU_DIR,
     )
@@ -137,12 +230,18 @@ def train(environment : dict):
         grad_clip=USE_GRAD_CLIP,
         epochs=EPOCHS
     )
+    trainer.postprocessors = _build_postprocessors(environment.postprocess)
     
     ## Train the model
     TRAINING_HISTORY = trainer.fit()
-    
-    ## Test the model on the test set
+    TRAINING_HISTORY.save_csv(LOG_DIR)
+
+    ## Test the model on the test set and on the custom test set if provided
     TEST_RESULTS = trainer.test()
+    #custom_loader = _build_custom_test_loader(environment)
+    #if custom_loader is not None:
+    #    TEST_RESULTS.update(trainer.test(custom_loader, prefix="final"))
+    #TRAINING_HISTORY.save_csv(LOG_DIR)
 
     ## Return the history and the test results
     return TRAINING_HISTORY, TEST_RESULTS

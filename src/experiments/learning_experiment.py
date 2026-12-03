@@ -2,8 +2,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from core.parser import Parser
 from scripts import train, evaluate
-from core.configs import BaseConfig, DatasetConfig, ModelConfig, EnvironmentConfig
-from typing import Dict, Any
+from core.configs import BaseConfig, EnvironmentConfig
 
 class LearningExperiment(ABC):
     
@@ -37,20 +36,18 @@ class LearningExperiment(ABC):
             save_dir = Path(base_config_obj.output_dir) / "checkpoints"
             model_checkpoint_callback["save_dir"] = str(save_dir)
         
-        ## Convert the dataset and model config to their respective objects
-        dataset_config_obj = DatasetConfig(**dataset_config)
-        model_config_obj = ModelConfig(**model_config)
-        
-        
         ## Build the environment dictionary
         environment : EnvironmentConfig = EnvironmentConfig(
             batch_size=base_config_obj.batch_size,
             epochs=base_config_obj.epochs,
+            num_workers=base_config_obj.num_workers,
+            use_grad_clip=base_config_obj.use_grad_clip,
             device=base_config_obj.device,
             output_dir=base_config_obj.output_dir,
+            data_augmentation=base_config_obj.data_augmentation,
             task=base_config_obj.task,
-            dataset=dataset_config_obj,
-            model=model_config_obj,
+            dataset=dataset_config,
+            model=model_config,
             optimizer=base_config_obj.optimizer,
             scheduler=base_config_obj.scheduler,
             callbacks=base_config_obj.callbacks,
@@ -62,6 +59,9 @@ class LearningExperiment(ABC):
         """
         Launch the experiment by building the environment and then launching the training
         """
+
+        ## Build the environment
+        self.environment = self._build_environment()
             
         ## launch the training
         history, test_results = train(self.environment)
