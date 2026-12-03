@@ -1,22 +1,19 @@
 from .base_task import BaseTask
 import torch
-from torch import nn
 from typing import List
 from ..metrics import BaseMetric
-from ..models.diffusion import DDPM, NoiseSchedule
 
 class DiffusionTask(BaseTask):
     def __init__(self, 
                 train_metrics : List[BaseMetric], 
                 test_metrics : List[BaseMetric],
                 loss_fn,
-                schedule : NoiseSchedule, 
-                architecture : DDPM
+                process
     ):
         """Diffusion Task constructor function
 
         Args:
-            scheduler (BaseScheduler): An instance of a scheduler that defines the diffusion process
+            schedule (Baseschedule): An instance of a schedule that defines the diffusion process
         """
         ## Call the constructor of the BaseTask class to initialize the task with the provided metrics and loss function
         super().__init__(
@@ -24,9 +21,7 @@ class DiffusionTask(BaseTask):
             test_metrics, 
             loss_fn
         )
-        
-        self.schedule = schedule
-        self.architecture = architecture
+        self.process = process
     
     def to_device(self, batch, device):
         """Move batch data to 
@@ -35,7 +30,9 @@ class DiffusionTask(BaseTask):
             batch (_type_): _description_
             device (_type_): _description_
         """
-        return batch.to(device)
+        inputs, labels = batch
+        
+        return inputs.to(device), labels.to(device)
     
 
     def forward(self, model, batch):
@@ -50,11 +47,11 @@ class DiffusionTask(BaseTask):
         """
         
         batch_size = self.get_batch_size(batch)
-        batch_t = torch.randint(0, self.scheduler.T, (batch_size,), device=batch.device).long()
+        batch_t = torch.randint(0, self.schedule.T, (batch_size,), device=batch.device).long()
         
         noise = torch.randn_like(batch)
         
-        x_noisy = self.architecture.forward(batch, batch_t, noise)
+        x_noisy = self.process.forward(batch, batch_t, noise)
         predicted_noise = model(x_noisy, batch_t)
         
         return predicted_noise
@@ -68,7 +65,11 @@ class DiffusionTask(BaseTask):
         Returns:
             _type_: Computed loss value
         """
-        return self.loss_fn(outputs, batch)
+        
+        noise = torch.randn_like(batch)
+        
+        ## Compute the loss between the predicted noise and the true noise
+        return self.loss_fn(noise, outputs)
     def get_batch_size(self, batch):
         """Get the batch size from the input batch data.
 
