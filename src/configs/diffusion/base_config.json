@@ -5,8 +5,8 @@
     "use_grad_clip": false,
     "num_workers": 4,
     "output_dir": "./outputs",
-    "dataset": "diffusion/cifar10_diffusion.json",
-    "model": "diffusion/cifar10_diffusion_model.json",
+    "dataset": "datasets/cifar10.json",
+    "model": "models/cifar10_scratch.json",
     "data_augmentation": {
         "train": null,
         "validation": null
@@ -20,7 +20,7 @@
         }
     },
     "optimizer": {
-        "type": "adam",
+        "name": "adam",
         "lr": 0.001
     },
     "scheduler": null,

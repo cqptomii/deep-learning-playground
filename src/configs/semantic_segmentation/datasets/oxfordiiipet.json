@@ -1,0 +1,20 @@
+{
+    "name": "OxfordIIITPet",
+    "source": "torchvision",
+    "type": "torchvision",
+    "data_path": "./data_input/OxfordIIITPet",
+    "download": true,
+    "target_type": "segmentation",
+    "annotation_type": "semantic",
+    "class_map": {
+      "1": 1,
+      "2": 0, 
+      "3": 2
+    },
+    "validation_ratio": [0.7, 0.15],
+    "splitting": {
+        "strategy": "random",
+        "ratio": [0.7, 0.15, 0.15],
+        "random_seed": 42
+    }
+  }

@@ -1,0 +1,79 @@
+{
+    "batch_size": 32,
+    "epochs": 20,
+    "device": "cuda",
+    "use_grad_clip": false,
+    "num_workers": 1,
+    "output_dir": "./outputs",
+    "dataset": "datasets/oxfordiiitpet.json",
+    "model" : "models/oxfordiiitpet_scratch.json",
+    "data_augmentation": {
+        "train": "data_augmentation/train_augmentation",
+        "validation": "data_augmentation/validation_augmentation"
+    },
+    "task": {
+        "type": "segmentation",
+        "loss_fn": "cross_entropy",
+        "metrics": {
+            "train": [
+                {"type": "segmentation", "name": "iou", "average": "macro"},
+                {"type": "segmentation", "name": "dice", "average": "macro"},
+                {"type": "segmentation", "name": "pixel_accuracy"}
+            ],
+            "test": [
+                {"type": "segmentation", "name": "iou", "average": "none"},
+                {"type": "segmentation", "name": "iou", "average": "macro"},
+                {"type": "segmentation", "name": "dice", "average": "macro"},
+                {"type": "segmentation", "name": "pixel_accuracy"}
+            ]
+        }
+    },
+    "optimizer": {
+        "name": "adam",
+        "lr": 1e-4
+    },
+    "scheduler": {
+        "name": "step",
+        "step_size": 10,
+        "gamma": 0.1
+    },
+    "visualizers": {
+        "training_curve": {
+            "stage": "train",
+            "metrics": [
+                "train_loss",
+                "val_loss",
+                "train_dice",
+                "val_dice",
+                "train_miou",
+                "val_miou",
+                "train_pixel_accuracy",
+                "val_pixel_accuracy"
+            ]
+        }
+    },
+    "postprocess": {
+        "name": "morphology",
+        "target_class": 1,
+        "kernel_size": 3,
+        "compare": ["opening", "closing", "largest_component"]
+    },
+    "callbacks": {
+        "progress_callback": {},
+        "model_checkpoint": {
+            "save_dir": "checkpoints",
+            "monitor": "val_loss",
+            "mode": "min"
+        },
+        "early_stopping": {
+            "monitor": "val_loss",
+            "patience": 5,
+            "mode": "min"
+        },
+        "mask_examples": {
+            "num_examples": 4,
+            "error_map": true,
+            "class_names": ["background", "animal", "contour"]
+        }
+    }
+}
