@@ -4,7 +4,7 @@ import numpy as np
 
 class LinearSchedule(NoiseSchedule):
     
-    def __init__(self, beta_start : float, beta_end : float, T : int):
+    def __init__(self, beta_start : float = 0.0001, beta_end : float = 0.02, T : int = 1000):
         """Linear Scheduling constructor function
 
         Args:
@@ -12,7 +12,7 @@ class LinearSchedule(NoiseSchedule):
             beta_end (float): The ending value of beta at time step T
             T (int): The total number of time steps in the diffusion process
         """
-        self.super().__init__(T)
+        super().__init__(T)
         self.beta_start = beta_start
         self.beta_end = beta_end
         

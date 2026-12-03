@@ -1,12 +1,12 @@
-from .schedules import CosineScheduler, LinearScheduler, NoiseSchedule
+from .schedules import CosineSchedule, LinearSchedule, NoiseSchedule
 from .ddpm import DDPM
 from .ddim import DDIM
 
 __version__ = "0.1.0"
 
 __all__ = [
-    "CosineScheduler",
-    "LinearScheduler",
+    "CosineSchedule",
+    "LinearSchedule",
     "NoiseSchedule",
     "DDPM",
     "DDIM"

@@ -5,8 +5,8 @@ from tqdm import tqdm
 
 class DDIM(DDPM):
     
-    def __init__(self, scheduler : NoiseSchedule, eta : float = 0.0):
-        super().__init__(scheduler)
+    def __init__(self, schedule : NoiseSchedule, eta : float = 0.0):
+        super().__init__(schedule)
         self.eta = eta
         
    
@@ -93,7 +93,7 @@ class DDIM(DDPM):
         
         ## Select the time steps for the sampling process
         time_steps = torch.linspace(
-            self.scheduler.T -1,
+            self.schedule.T -1,
             0,
             sampling_steps,
         ).long().tolist()

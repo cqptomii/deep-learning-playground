@@ -5,14 +5,14 @@ import torch
 class CosineSchedule(NoiseSchedule):
     
     
-    def __init__(self, s : float, T : int):
+    def __init__(self, s : float = 0.008, T : int = 1000):
         """Cosine Scheduling constructor function
 
         Args:
             s (float): The scaling factor for the cosine function
             T (int): The total number of time steps in the diffusion process
         """
-        self.super().__init__(T)
+        super().__init__(T)
         self.s = s
     
     def compute_betas(self):

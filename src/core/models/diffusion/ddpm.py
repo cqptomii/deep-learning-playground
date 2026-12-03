@@ -4,16 +4,16 @@ from tqdm import tqdm
 
 class DDPM:
 
-    def __init__(self, scheduler : NoiseSchedule):
+    def __init__(self, schedule : NoiseSchedule):
         """DDPM constructor
 
         Args:
-            scheduler (NoiseSchedule): Scheduler instance that defines the noise schedule for the diffusion process
+            schedule (NoiseSchedule): schedule instance that defines the noise schedule for the diffusion process
         """
-        self.scheduler = scheduler
+        self.schedule = schedule
         
-        ## Compute the constants for the diffusion process based on the scheduler
-        self.diffusion_constants = scheduler.get_alpha_beta()              
+        ## Compute the constants for the diffusion process based on the schedule
+        self.diffusion_constants = schedule.get_alpha_beta()              
     
     def _extract(self, constant, x_shape, batch_t):
         """Extract the relevant information from the constant tensor
@@ -100,7 +100,7 @@ class DDPM:
         batch_x_t = torch.randn(shape).to(device)
         
         ## Iterate over the time steps in reverse order to generate images
-        for t in tqdm(reversed(range(0, self.scheduler.T)), desc="Sampling", total=self.scheduler.T, unit="step"):
+        for t in tqdm(reversed(range(0, self.schedule.T)), desc="Sampling", total=self.schedule.T, unit="step"):
             batch_t = torch.full((shape[0],), t, dtype=torch.long).to(device)
             
             ## Predict the noise for the current batch data using the model
