@@ -30,12 +30,14 @@ class LearningExperiment(ABC):
         dataset_config = Parser.parse(dataset_config_file, "json")
         model_config = Parser.parse(model_config_file, "json")
         
-        ## Update the save_dir into model_checkpoint callback
+        ## Update the save_dir and model_name into model_checkpoint callback
         if "model_checkpoint" in base_config_obj.callbacks:
             model_checkpoint_callback = base_config_obj.callbacks["model_checkpoint"]
             save_dir = Path(base_config_obj.output_dir) / "checkpoints"
+            model_name = model_config.get("name", "model")
             model_checkpoint_callback["save_dir"] = str(save_dir)
-        
+            model_checkpoint_callback["model_name"] = model_name
+
         ## Build the environment dictionary
         environment : EnvironmentConfig = EnvironmentConfig(
             batch_size=base_config_obj.batch_size,
