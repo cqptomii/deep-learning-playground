@@ -1,4 +1,4 @@
-from diffusion_experiment import DiffusionExperiment
+from .diffusion_experiment import DiffusionExperiment
 from .vae_experiment import VAEExperiment
 from .gan_experiment import GANExperiment
 

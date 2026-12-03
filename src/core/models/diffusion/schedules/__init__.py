@@ -1,12 +1,12 @@
-from .noise_schedule import NoiseScheduler
-from .linear_schedule import LinearScheduler
-from .cosine_schedule import CosineScheduler
+from .noise_schedule import NoiseSchedule
+from .linear_schedule import LinearSchedule
+from .cosine_schedule import CosineSchedule
 
 
 __version__ = "0.1.0"
 
 __all__ = [
-    "NoiseScheduler",
-    "LinearScheduler",
-    "CosineScheduler"
+    "NoiseSchedule",
+    "LinearSchedule",
+    "CosineSchedule"
 ]

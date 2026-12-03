@@ -1,8 +1,8 @@
-from .noise_schedule import NoiseScheduler
+from .noise_schedule import NoiseSchedule
 import numpy as np
 
 
-class LinearScheduler(NoiseScheduler):
+class LinearSchedule(NoiseSchedule):
     
     def __init__(self, beta_start : float, beta_end : float, T : int):
         """Linear Scheduling constructor function

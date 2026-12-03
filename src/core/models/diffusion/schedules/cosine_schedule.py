@@ -2,7 +2,7 @@ from .noise_schedule import NoiseSchedule
 import torch 
 
 
-class CosineScheduler(NoiseSchedule):
+class CosineSchedule(NoiseSchedule):
     
     
     def __init__(self, s : float, T : int):
@@ -12,11 +12,11 @@ class CosineScheduler(NoiseSchedule):
             s (float): The scaling factor for the cosine function
             T (int): The total number of time steps in the diffusion process
         """
+        self.super().__init__(T)
         self.s = s
-        self.T = T
     
-    def compute_alpha(self):
-        """Method to calculate the current Beta at the step `t` using a cosine schedule
+    def compute_betas(self):
+        """Method to calculate the beta scheduling at one index T
         """
         ## Create a tensor of time steps from 0 to T
         x = torch.linspace(0, self.T, self.T + 1)
