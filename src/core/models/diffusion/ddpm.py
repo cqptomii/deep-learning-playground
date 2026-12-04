@@ -11,6 +11,7 @@ class DDPM:
             schedule (NoiseSchedule): schedule instance that defines the noise schedule for the diffusion process
         """
         self.schedule = schedule
+        self._device_constants = {}
         
         ## Compute the constants for the diffusion process based on the schedule
         self.diffusion_constants = schedule.get_alpha_beta()              
@@ -28,9 +29,14 @@ class DDPM:
         batch_size = x_shape[0]
         
         ## Extract the relevant values from the constant tensor based on the time steps
-        out = constant.gather(0, batch_t.cpu())
-        
-        return out.reshape(batch_size, *((1,) * (len(x_shape) - 1))).to(batch_t.device)
+        cache_key = (constant.data_ptr(), batch_t.device)
+        device_constant = self._device_constants.get(cache_key)
+        if device_constant is None:
+            device_constant = constant.to(batch_t.device)
+            self._device_constants[cache_key] = device_constant
+
+        out = device_constant.gather(0, batch_t)
+        return out.reshape(batch_size, *((1,) * (len(x_shape) - 1)))
     
     def forward(self, batch_x_0, batch_t, noise = None):
         """Forward method of the diffusion model
