@@ -14,33 +14,32 @@ __version__ = "1.0.0"
 _REGISTERED = False
 
 
-def _build_diffusion_process(config):
-    """Function to build the diffusion architecture class based on the config
+def _build_diffusion_process(process_config: dict):
+    """Build the DDPM/DDIM process from its schedule and architecture config.
 
     Args:
-        config (dict): Config dictionary which contains the architecture and schedule type
+        process_config: Mapping with ``architecture`` and ``schedule`` entries.
     """
-    process = config.process
-    
-    
-    ## Create the sampling schedule
-    schedule_config = process.schedule
-    schedule_name = schedule_config.pop("name").lower()
+
+    schedule_config = process_config.get("schedule")
+    if not isinstance(schedule_config, dict):
+        raise ValueError("Diffusion process requires a schedule configuration.")
+    schedule_config = dict(schedule_config)
+    schedule_name = schedule_config.pop("name", "").lower()
     if schedule_name == "linear":
         schedule = LinearSchedule(**schedule_config)
     elif schedule_name == "cosine":
         schedule = CosineSchedule(**schedule_config)
     else:
-        raise ValueError(f"Unknown schedule type: {config.schedule}")
-    
-    
-    ## Create the diffusion architecture
-    if process.architecture == "ddpm":
+        raise ValueError(f"Unknown schedule type: {schedule_name!r}.")
+
+    architecture_name = process_config.get("architecture")
+    if architecture_name == "ddpm":
         architecture = DDPM(schedule=schedule)
-    elif process.architecture == "ddim":
+    elif architecture_name == "ddim":
         architecture = DDIM(schedule=schedule)
     else:
-        raise ValueError(f"Unknown architecture type: {config.architecture}")
+        raise ValueError(f"Unknown architecture type: {architecture_name!r}.")
 
     return architecture
 
@@ -69,7 +68,7 @@ def _task_factory(task_class):
                 train_metrics=get_metrics(config.train_metrics),
                 test_metrics=get_metrics(config.test_metrics),
                 loss_fn=get_loss_fn(config.loss_fn),
-                process=_build_diffusion_process(config=config.process)
+                process=_build_diffusion_process(config.process)
             )
         else:
             return task_class(

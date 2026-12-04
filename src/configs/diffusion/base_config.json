@@ -14,9 +14,24 @@
     "task" : {
         "type": "diffusion",
         "loss_fn": "smooth_l1",
+        "process": {
+            "architecture": "ddpm",
+            "schedule": {
+                "name": "cosine",
+                "T": 1000
+            }
+        },
         "metrics": {
             "train": [],
-            "test": []
+            "test": [
+                {
+                    "type": "diffusion",
+                    "name": "fid",
+                    "config": {
+                        "num_samples": 2048
+                    }
+                }
+            ]
         }
     },
     "optimizer": {

@@ -1,6 +1,5 @@
 from .noise_schedule import NoiseSchedule
-import numpy as np
-
+import torch
 
 class LinearSchedule(NoiseSchedule):
     
@@ -23,5 +22,5 @@ class LinearSchedule(NoiseSchedule):
             torch.Tensor: A tensor containing the beta values for each time step
         """
         ## Create a linear schedule for beta values from beta_start to beta_end over T time steps
-        beta_t = np.linspace(self.beta_start, self.beta_end, self.T)
+        beta_t = torch.linspace(self.beta_start, self.beta_end, self.T)
         return beta_t

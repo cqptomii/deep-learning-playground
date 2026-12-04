@@ -11,7 +11,13 @@ class Evaluator:
         self.device = device
 
     @torch.no_grad() ## Disable gradient computation for evaluation 
-    def evaluate(self, model, dataloader, postprocessor=None) -> dict:
+    def evaluate(
+        self,
+        model,
+        dataloader,
+        postprocessor=None,
+        phase: str = "test",
+    ) -> dict:
         """Score one data split.
 
         The loss always uses the raw logits. When ``postprocessor`` is set,
@@ -26,9 +32,20 @@ class Evaluator:
         Returns:
             dict: ``loss`` and one entry per test metric.
         """
+        if phase not in {"validation", "test"}:
+            raise ValueError(f"Unknown evaluation phase: {phase!r}.")
+
+        metrics = self.task.test_metrics
+        if phase == "validation":
+            metrics = [
+                metric
+                for metric in metrics
+                if getattr(metric, "compute_on_validation", True)
+            ]
+
         model.eval()
 
-        for metric in self.task.test_metrics:
+        for metric in metrics:
             metric.reset()
         
         total_loss = 0.0
@@ -57,8 +74,13 @@ class Evaluator:
                 )
             
             ## Update the metrics for the evaluation
-            for metric in self.task.test_metrics:
-                metric.update(metric_outputs, batch)
+            for metric in metrics:
+                metric.update_for_evaluation(
+                    model,
+                    self.task,
+                    metric_outputs,
+                    batch,
+                )
 
         if total_samples == 0:
             raise ValueError("No samples were processed.")
@@ -68,7 +90,7 @@ class Evaluator:
         }
         
         ## Compute the metrics for the evaluation
-        for metric in self.task.test_metrics:
+        for metric in metrics:
             results[metric.metric_name] = metric.compute()
         
         return results

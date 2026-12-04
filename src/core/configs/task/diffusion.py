@@ -1,10 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .base import TaskConfig
 
 
 @dataclass
 class DiffusionTaskConfig(TaskConfig):
-    process: dict
     type: str = "diffusion"
-    
+    process: dict = field(kw_only=True)

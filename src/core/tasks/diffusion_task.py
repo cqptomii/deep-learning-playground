@@ -32,7 +32,7 @@ class DiffusionTask(BaseTask):
         """
         inputs, labels = batch
         
-        return inputs.to(device), labels.to(device)
+        return inputs.to(device) ## , labels.to(device)  ## Later
     
 
     def forward(self, model, batch):
@@ -47,11 +47,11 @@ class DiffusionTask(BaseTask):
         """
         
         batch_size = self.get_batch_size(batch)
-        batch_t = torch.randint(0, self.schedule.T, (batch_size,), device=batch.device).long()
+        batch_t = torch.randint(0, self.process.schedule.T, (batch_size,), device=batch.device).long()
         
-        noise = torch.randn_like(batch)
+        self.noise_target = torch.randn_like(batch)
         
-        x_noisy = self.process.forward(batch, batch_t, noise)
+        x_noisy = self.process.forward(batch, batch_t, self.noise_target)
         predicted_noise = model(x_noisy, batch_t)
         
         return predicted_noise
@@ -65,11 +65,8 @@ class DiffusionTask(BaseTask):
         Returns:
             _type_: Computed loss value
         """
-        
-        noise = torch.randn_like(batch)
-        
         ## Compute the loss between the predicted noise and the true noise
-        return self.loss_fn(noise, outputs)
+        return self.loss_fn(self.noise_target, outputs)
     def get_batch_size(self, batch):
         """Get the batch size from the input batch data.
 

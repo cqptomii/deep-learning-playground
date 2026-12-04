@@ -7,7 +7,8 @@ from core.configs import BaseConfig, EnvironmentConfig
 class LearningExperiment(ABC):
     
     def __init__(self, experiment_type : str):
-        self.main_config_dir = f"../configs/{experiment_type}/"
+        src_dir = Path(__file__).resolve().parents[1]
+        self.config_dir = src_dir / "configs" / experiment_type
         self.environment = None
             
     def _build_environment(self) -> EnvironmentConfig:
@@ -15,7 +16,7 @@ class LearningExperiment(ABC):
         Base method which load and build the experiment environment from different json files
         """
         
-        base_config_file = self.main_config_dir + "/base_config.json"
+        base_config_file = self.config_dir / "base_config.json"
         ## Load main config file
         base_config = Parser.parse(base_config_file, "json")
         
@@ -23,8 +24,8 @@ class LearningExperiment(ABC):
         base_config_obj = BaseConfig(**base_config)
         
         ## Extract the dataset and model config files
-        dataset_config_file =  self.main_config_dir + "/" + base_config_obj.dataset
-        model_config_file = self.main_config_dir + "/" + base_config_obj.model
+        dataset_config_file =  self.config_dir / base_config_obj.dataset
+        model_config_file = self.config_dir / base_config_obj.model
         
         ## Load the dataset and model config files
         dataset_config = Parser.parse(dataset_config_file, "json")

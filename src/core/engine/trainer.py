@@ -146,7 +146,8 @@ class Trainer:
         
         results = self.evaluator.evaluate(
             self.model,
-            self.val_loader
+            self.val_loader,
+            phase="validation",
         )
 
         results = {
@@ -245,7 +246,11 @@ class Trainer:
 
             results = {
                 f"{prefix}_{key}": _stored_metric(value)
-                for key, value in self.evaluator.evaluate(self.model, loader).items()
+                for key, value in self.evaluator.evaluate(
+                    self.model,
+                    loader,
+                    phase="test",
+                ).items()
             }
             for name, processor in self.postprocessors:
                 processed = self.evaluator.evaluate(

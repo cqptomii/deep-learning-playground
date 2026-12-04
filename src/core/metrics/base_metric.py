@@ -19,6 +19,10 @@ class BaseMetric(ABC):
     def update(self, outputs, batch):
         pass
 
+    def update_for_evaluation(self, model, task, outputs, batch):
+        """Update from evaluation outputs, allowing model-dependent metrics."""
+        self.update(outputs, batch)
+
     @abstractmethod
     def compute(self) -> float:
         pass

@@ -9,6 +9,7 @@ from ..configs import (
 from .classification import AccuracyMetric
 from .components import ConfusionMatrix
 from .components.confusion_matrix import ConfusionMatrixMetric
+from .diffusion import FID
 from .metric_registry import MetricRegistry
 from .segmentation import DiceMetric, IOUMetric as IoUMetric, PixelAccuracyMetric
 
@@ -30,6 +31,7 @@ def __init_metrics():
         PixelAccuracyMetric,
         PixelAccuracyConfig,
     )
+    MetricRegistry.register("diffusion", "fid", FID, MetricConfig)
     
 ## Initialize the metrics registry
 __init_metrics()
@@ -65,6 +67,7 @@ def get_metrics(metrics: list):
         "iou": "segmentation",
         "dice": "segmentation",
         "pixel_accuracy": "segmentation",
+        "fid": "diffusion",
     }
     built = []
     for metric in metrics or []:
@@ -86,6 +89,7 @@ __all__ = [
     "ConfusionMatrix",
     "ConfusionMatrixMetric",
     "DiceMetric",
+    "FID",
     "IoUMetric",
     "MetricRegistry",
     "PixelAccuracyMetric",
