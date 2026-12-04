@@ -83,12 +83,13 @@ def _build_postprocessors(config):
     return [(label, build_postprocessor(config))]
 
 
-def train(environment : EnvironmentConfig):
+def train(environment : EnvironmentConfig, verbosity : int = 1):
     """
     Train the model based on the provided environment.
 
     Args:
         environment (dict): The environment containing configurations and settings for training.
+        verbosity (int): The verbosity level for logging. 0 = default, 1 = debug
 
     Returns:
         tuple: The training history and the test results.
@@ -124,7 +125,11 @@ def train(environment : EnvironmentConfig):
     task_config = environment.task
     
     ### Create the task based on the configuration
+    if verbosity > 0:
+        print("[Init step 1/6] Task Building...", flush=True)
     task = TaskRegistry.build(task_config)
+    if verbosity > 0:
+        print("[Init step 1/6] Task Ready.", flush=True)
     
     ##
     ## Dataset Creation
@@ -134,6 +139,11 @@ def train(environment : EnvironmentConfig):
     augmentation = environment.data_augmentation
     dataset_source = environment.dataset
     
+    
+    input_size = augmentation.get("input_size", (32, 32))
+    if isinstance(input_size, list):
+        input_size = tuple(input_size)
+    
     ## Build the train and evaluation transforms based on the dataset type
     uses_joint_mask_transforms = (
         dataset_source.get("type") == "segmentation"
@@ -141,11 +151,13 @@ def train(environment : EnvironmentConfig):
     )
     if uses_joint_mask_transforms:
         train_transform, eval_transform = build_segmentation_transforms(
+            input_size,
             augmentation.get("train"),
             augmentation.get("validation"),
         )
     else:
         train_transform, eval_transform = build_split_transforms(
+            input_size,
             augmentation.get("train"),
             augmentation.get("validation"),
         )
@@ -159,9 +171,27 @@ def train(environment : EnvironmentConfig):
     }
     
     ## Get the train, validation, and test dataloaders
+    if verbosity > 0:
+        print("[Init step 2/6] Dataloaders loading...", flush=True)
+    if dataset_config.get("download", False):
+        print(
+            f"Préparation du dataset '{dataset_config.get('name', 'unnamed')}' "
+            f"(téléchargement si nécessaire) dans "
+            f"'{dataset_config.get('data_path', '')}'.",
+            flush=True,
+        )
+    else:
+        print(
+            f"Chargement du dataset '{dataset_config.get('name', 'unnamed')}' "
+            f"depuis '{dataset_config.get('data_path', '')}'.",
+            flush=True,
+        )
+
     train_dataloader, validation_dataloader, test_dataloader = (
         DataModuleBuilder.build(dataset_config).dataloaders()
     )
+    if verbosity > 0:
+        print("[Init step 2/6] DataLoaders ready.", flush=True)
     
     
     ##
@@ -169,14 +199,20 @@ def train(environment : EnvironmentConfig):
     ##
     
     ## Create the model based on the configuration
+    if verbosity > 0:
+        print("[Init step 3/6] Neural network loading and building...", flush=True)
     model_config : dict = environment.model
     model = ModelRegistry.build(model_config)
+    if verbosity > 0:
+        print("[Init step 3/6] Neural network ready.", flush=True)
     
     ##
     ## Optimizer, Scheduler and Callbacks Creation
     ##
     
     ## Create the optimizer
+    if verbosity > 0:
+        print("[Init step 4/6] Optimizer and scheduler initialization...", flush=True)
     optimizer_config = environment.optimizer
     
     optimizer = OptimizerRegistry.build(
@@ -196,8 +232,12 @@ def train(environment : EnvironmentConfig):
     else:
         scheduler = None
         
+    if verbosity > 0:
+        print("[Init step 4/6] Optimizer and scheduler ready.", flush=True)
     
     ## Create visualizers based on the configuration and the task metrics
+    if verbosity > 0:
+        print("[Init step 5/6] Preparation of metrics and callbacks...", flush=True)
     metric_names = [
         metric.metric_name
         for metric in (*task.train_metrics, *task.test_metrics)
@@ -213,9 +253,13 @@ def train(environment : EnvironmentConfig):
         visualizers=visualization,
         save_path=VISU_DIR,
     )
+    if verbosity > 0:
+        print("[Init step 5/6] Metrics and callbacks ready.", flush=True)
     
     
     ## Create the trainer
+    if verbosity > 0:
+        print("[Init step 6/6] Trainer Building...", flush=True)
     trainer = Trainer(
         model=model,
         task=task,
@@ -231,7 +275,10 @@ def train(environment : EnvironmentConfig):
     )
     trainer.postprocessors = _build_postprocessors(environment.postprocess)
     
+    
     ## Train the model
+    if verbosity > 0:
+        print(f"[TRAINING] Starting — {EPOCHS} epoch on {DEVICE}.", flush=True)
     TRAINING_HISTORY = trainer.fit()
     TRAINING_HISTORY.save_csv(LOG_DIR)
 
