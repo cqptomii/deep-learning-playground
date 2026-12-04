@@ -6,7 +6,7 @@ class TransformsWrapper:
     """
     A wrapper class for handling training and validation transforms.
     """
-    def __init__(self, train_transforms : list = [], val_transforms : list = []):
+    def __init__(self,input_size=(32, 32), train_transforms : list = [], val_transforms : list = []):
         """ Initialization of the Wrapper class
         By default, transforms are empty lists
 
@@ -16,9 +16,10 @@ class TransformsWrapper:
         """
         self.train_transforms : list  = train_transforms
         self.val_transforms : list = val_transforms
+        self.input_size = input_size
         
         if val_transforms is None:
-            self.val_transforms = default_image_transforms()
+            self.val_transforms = default_image_transforms(self.input_size)
     
     def __add_to_transforms(self, transform, transforms_list : list, index : int = None):
         """Method to add a specific transform into a specific list of transforms (train or validation).
@@ -93,18 +94,19 @@ class TransformsWrapper:
         )
 
 
-def default_image_transforms():
+def default_image_transforms(image_size=(32, 32)):
     return [
-        v2.Resize((224, 224)),
+        v2.Resize(image_size),
         v2.ToImage(),
         v2.ToDtype(torch.float32, scale=True),
         v2.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
     ]
 
 
-def build_split_transforms(train_ops=None, val_ops=None):
+def build_split_transforms(image_size=None , train_ops=None, val_ops=None):
     """Build train and eval callables. Empty lists fall back to the ResNet default."""
     wrapper = TransformsWrapper(
+        input_size=image_size,
         train_transforms=list(train_ops) if train_ops else default_image_transforms(),
         val_transforms=list(val_ops) if val_ops else default_image_transforms(),
     )
