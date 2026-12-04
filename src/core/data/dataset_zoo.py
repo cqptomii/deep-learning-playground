@@ -118,9 +118,15 @@ class DatasetZoo:
 
         ## Handle the case where the dataset class is not found or is not callable
         if dataset_class is None or not callable(dataset_class):
-            raise ValueError(
-                f"Dataset {dataset_name!r} was not found in {library!r}."
-            )
+            
+            ## Check with the dataset name in uppercase and lowercase
+            dataset_class = getattr(dataset_library, dataset_name.upper(), None)
+            if dataset_class is None or not callable(dataset_class):
+                dataset_class = getattr(dataset_library, dataset_name.lower(), None)
+                if dataset_class is None or not callable(dataset_class):
+                    raise ValueError(
+                        f"Dataset {dataset_name!r} was not found in {library!r}."
+                    )
 
         return dataset_class
     
@@ -134,7 +140,7 @@ class DatasetZoo:
         batch_size: int = 32,
         num_workers: int = 0,
         download: bool = False,
-        validation_ratio: Tuple[float, float] = (0.7, 0.15),
+        validation_ratio: Tuple[float, float] | list[float] = (0.7, 0.15),
         split_strategy: str = "random",
         random_seed: int | None = None,
         **dataset_kwargs: Any,
@@ -158,7 +164,7 @@ class DatasetZoo:
         Returns:
             tuple[DataLoader, DataLoader, DataLoader]: _description_
         """
-        if isinstance(validation_ratio, tuple):
+        if isinstance(validation_ratio, (tuple, list)):
             if len(validation_ratio) < 2:
                 raise ValueError(
                     "validation_ratio must contain the train and validation ratios."
@@ -167,7 +173,10 @@ class DatasetZoo:
         elif isinstance(validation_ratio, (int, float)) and 0 < validation_ratio < 1:
             split_ratio = (validation_ratio, 0.0)
         else:
-            raise ValueError("validation_ratio must be between 0 and 1.")
+            raise ValueError(
+                "validation_ratio must be a number between 0 and 1 or a "
+                "train/validation ratio pair."
+            )
 
         dataset_class = self.get_dataset_class(dataset_name, library)
         
