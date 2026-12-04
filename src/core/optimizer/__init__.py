@@ -1,7 +1,7 @@
 from torch.optim import (
     SGD, Adam, AdamW, RMSprop, Adagrad, LBFGS
 )
-from core.configs.optimizer import SGDConfig, AdamConfig, AdamWConfig, RMSpropConfig, AdagradConfig, LBFGSConfig
+from ..configs.optimizer import SGDConfig, AdamConfig, AdamWConfig, RMSpropConfig, AdagradConfig, LBFGSConfig
 from .optimizer_registry import OptimizerRegistry
 
 _REGISTERED = False

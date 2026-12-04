@@ -1,8 +1,8 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
-from core.parser import Parser
-from scripts import train, evaluate
-from core.configs import BaseConfig, EnvironmentConfig
+from ..core.parser import Parser
+from ..scripts import train, evaluate
+from ..core.configs import BaseConfig, EnvironmentConfig
 
 class LearningExperiment(ABC):
     

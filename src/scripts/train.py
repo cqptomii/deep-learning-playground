@@ -1,17 +1,16 @@
-from core.callback import CallbackRegistry
-from core.postprocessing import build_postprocessor
-from core.data.datamodule import DataModuleBuilder
-from core.data.datasets import DatasetBuilder
-from core.data.vision import ApplyTransform, build_segmentation_transforms, build_split_transforms
-from core.engine import Trainer
-from core.models import ModelRegistry
-from core.optimizer import OptimizerRegistry
-from core.scheduler import SchedulerRegistry
-from core.tasks import TaskRegistry
-from core.visualization import process_visualizers
-from core.configs import EnvironmentConfig
-import os
-import torch
+from ..core.callback import CallbackRegistry
+from ..core.postprocessing import build_postprocessor
+from ..core.data.datamodule import DataModuleBuilder
+from ..core.data.datasets import DatasetBuilder
+from ..core.data.vision import ApplyTransform, build_segmentation_transforms, build_split_transforms
+from ..core.engine import Trainer
+from ..core.models import ModelRegistry
+from ..core.optimizer import OptimizerRegistry
+from ..core.scheduler import SchedulerRegistry
+from ..core.tasks import TaskRegistry
+from ..core.visualization import process_visualizers
+from ..core.configs import EnvironmentConfig
+import torch, os
 from torch.utils.data import DataLoader
 
 def _build_custom_test_loader(environment: dict):
