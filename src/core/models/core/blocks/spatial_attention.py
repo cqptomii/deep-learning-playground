@@ -14,6 +14,7 @@ class SpatialAttention(nn.Module):
             heads (int, optional): The amount of attention heads. Defaults to 8.
             dim_head (int, optional): The dimension of each attention head. Defaults to 32.
         """
+        super().__init__()
         
         #self.scale = dim_head ** -0.5
         self.heads = heads
