@@ -38,7 +38,8 @@ class FID(BaseMetric):
         if remaining <= 0:
             return
 
-        real = self._to_uint8(batch[:remaining])
+        images = batch[0] if isinstance(batch, (tuple, list)) else batch
+        real = self._to_uint8(images[:remaining])
         fake = self._to_uint8(outputs[:remaining])
         self._fid.to(real.device)
         self._fid.update(real, real=True)
@@ -50,11 +51,20 @@ class FID(BaseMetric):
         if remaining <= 0:
             return
 
-        real = batch[:remaining]
+        if isinstance(batch, (tuple, list)):
+            images, labels = batch
+            sampling_kwargs = {"class_labels": labels[:remaining]}
+        else:
+            images = batch
+            sampling_kwargs = {}
+        real = images[:remaining]
+
+        ## Generate images using the diffusion model
         fake = task.process.sampling(
             model,
             shape=real.shape,
             device=str(real.device),
+            **sampling_kwargs,
         )
         self.update(fake, real)
 

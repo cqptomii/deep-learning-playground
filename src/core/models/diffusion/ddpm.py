@@ -93,24 +93,33 @@ class DDPM:
         
         return predicted_image
     
-    def sampling(self, model, shape : torch.Size, device : str):
+    def sampling(
+        self,
+        model,
+        shape: torch.Size,
+        device: str,
+        *,
+        class_labels: torch.Tensor | None = None,
+    ):
         """Sampling method to generate images from the diffusion model
 
         Args:
             model (_type_): The model used to predict the noise for the input batch data
             shape (torch.Size): The shape of the input batch data
             device (str): The device on which the tensors are located
+            class_labels: Optional class label for each generated image.
         """
         
         ## Initialize the batch data with random noise
         batch_x_t = torch.randn(shape).to(device)
+        model_kwargs = {"class_labels": class_labels.to(device)} if class_labels is not None else {}
         
         ## Iterate over the time steps in reverse order to generate images
         for t in tqdm(reversed(range(0, self.schedule.T)), desc="Sampling", total=self.schedule.T, unit="step"):
             batch_t = torch.full((shape[0],), t, dtype=torch.long).to(device)
             
             ## Predict the noise for the current batch data using the model
-            predicted_noise = model(batch_x_t, batch_t)
+            predicted_noise = model(batch_x_t, batch_t, **model_kwargs)
             
             ## Calculate p_theta(x_t-1, x_t) to get the predicted image at time step t-1
             batch_x_t = self.p_sample(batch_x_t, predicted_noise, batch_t)

@@ -79,7 +79,15 @@ class DDIM(DDPM):
         
         
         
-    def sampling(self, model, shape : torch.Size, device: str, sampling_steps : int = 50):
+    def sampling(
+        self,
+        model,
+        shape: torch.Size,
+        device: str,
+        sampling_steps: int = 50,
+        *,
+        class_labels: torch.Tensor | None = None,
+    ):
         """Method to perform the DDIM sampling process to generate images from noise.
         
         Args:
@@ -87,6 +95,7 @@ class DDIM(DDPM):
             shape (torch.Size): The shape of the input batch data
             device (str): The device to perform the sampling on
             sampling_steps (int): The number of steps to perform the sampling process
+            class_labels: Optional class label for each generated image.
         Returns:
             _type_: The generated images after the DDIM sampling process
         """
@@ -100,6 +109,7 @@ class DDIM(DDPM):
         
         ## Initialize the batch data at time step T with random noise
         batch_x_t = torch.randn(shape).to(device)
+        model_kwargs = {"class_labels": class_labels.to(device)} if class_labels is not None else {}
         
         for i, t in enumerate(tqdm(time_steps, desc="Sampling", total=len(time_steps), unit="step")):
             batch_t = torch.full(
@@ -117,16 +127,7 @@ class DDIM(DDPM):
             ).to(device)
             
             ## Perform the DDIM sampling step
-            predicted_noise = model(batch_x_t, batch_t)
+            predicted_noise = model(batch_x_t, batch_t, **model_kwargs)
             batch_x_t = self.p_sample(batch_x_t, predicted_noise, batch_t, batch_s)
             
         return batch_x_t
-    
-        
-        
-        
-        
-        
-        
-        
-        

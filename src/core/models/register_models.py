@@ -118,7 +118,8 @@ def build_diffusion_unet(config: DiffusionUNetModelConfig):
         dim_multipliers=config.dim_multipliers,
         channels=config.channels,
         with_time_emb=config.with_time_emb,
-        convnext_mult=config.convnext_mult
+        convnext_mult=config.convnext_mult,
+        num_classes=config.num_classes,
     )
 
 

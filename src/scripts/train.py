@@ -7,11 +7,39 @@ from ..core.engine import Trainer
 from ..core.models import ModelRegistry
 from ..core.optimizer import OptimizerRegistry
 from ..core.scheduler import SchedulerRegistry
-from ..core.tasks import TaskRegistry
+from ..core.tasks import DiffusionTask, TaskRegistry
 from ..core.visualization import process_visualizers
 from ..core.configs import EnvironmentConfig
 import torch, os
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
+
+
+def _dataset_class_names(dataset) -> tuple[str, ...]:
+    """Read the training dataset's class names in label order."""
+    while isinstance(dataset, (ApplyTransform, Subset)):
+        dataset = dataset.dataset
+
+    class_to_idx = getattr(dataset, "class_to_idx", None)
+    if class_to_idx:
+        classes = sorted(class_to_idx.items(), key=lambda item: item[1])
+        if any(label != index for index, (_, label) in enumerate(classes)):
+            raise ValueError("Class-conditioned diffusion requires consecutive labels starting at 0.")
+        return tuple(str(name) for name, _ in classes)
+
+    class_names = getattr(dataset, "classes", None)
+    if class_names is not None and len(class_names) > 0:
+        return tuple(str(name) for name in class_names)
+
+    for attribute in ("targets", "labels"):
+        targets = getattr(dataset, attribute, None)
+        if targets is not None:
+            labels = torch.as_tensor(targets)
+            if labels.ndim == 1 and not labels.is_floating_point() and not labels.is_complex():
+                class_ids = labels.unique().tolist()
+                if class_ids and class_ids == list(range(len(class_ids))):
+                    return tuple(str(label) for label in class_ids)
+
+    raise ValueError("Class-conditioned diffusion needs dataset classes or consecutive integer labels starting at 0.")
 
 def _build_custom_test_loader(environment: dict):
     """Build a loader that scores every image of the custom test folder.
@@ -202,6 +230,12 @@ def train(environment : EnvironmentConfig, verbosity : int = 1):
     if verbosity > 0:
         print("[Init step 3/6] Neural network loading and building...", flush=True)
     model_config : dict = environment.model
+    
+    ## Give the class names to the model if the task is class-conditioned diffusion
+    if isinstance(task, DiffusionTask) and task.class_conditioned:
+        task.class_names = _dataset_class_names(train_dataloader.dataset)
+        model_config = {**model_config, "num_classes": len(task.class_names)}
+    
     model = ModelRegistry.build(model_config)
     if verbosity > 0:
         print("[Init step 3/6] Neural network ready.", flush=True)

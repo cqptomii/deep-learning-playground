@@ -8,7 +8,8 @@ class DiffusionTask(BaseTask):
                 train_metrics : List[BaseMetric], 
                 test_metrics : List[BaseMetric],
                 loss_fn,
-                process
+                process,
+                class_conditioned: bool = False,
     ):
         """Diffusion Task constructor function
 
@@ -22,6 +23,8 @@ class DiffusionTask(BaseTask):
             loss_fn
         )
         self.process = process
+        self.class_conditioned = class_conditioned
+        self.class_names: tuple[str, ...] = ()
     
     def to_device(self, batch, device):
         """Move batch data to 
@@ -31,8 +34,13 @@ class DiffusionTask(BaseTask):
             device (_type_): _description_
         """
         inputs, labels = batch
+        inputs = inputs.to(device)
         
-        return inputs.to(device) ## , labels.to(device)  ## Later
+        ## Return the inputs and labels if the task is class-conditioned
+        if self.class_conditioned:
+            return inputs, labels.to(device=device, dtype=torch.long)
+        
+        return inputs
     
 
     def forward(self, model, batch):
@@ -46,15 +54,22 @@ class DiffusionTask(BaseTask):
             _type_: Model outputs after the forward pass
         """
         
-        batch_size = self.get_batch_size(batch)
-        batch_t = torch.randint(0, self.process.schedule.T, (batch_size,), device=batch.device).long()
+        inputs, labels = batch if self.class_conditioned else (batch, None)
         
-        self.noise_target = torch.randn_like(batch)
+        batch_t = torch.randint(
+            0, self.process.schedule.T, (inputs.size(0),), device=inputs.device
+        )
         
-        x_noisy = self.process.forward(batch, batch_t, self.noise_target)
-        predicted_noise = model(x_noisy, batch_t)
+        ## Generate random noise to be added to the inputs for the diffusion process
+        self.noise_target = torch.randn_like(inputs)
         
-        return predicted_noise
+        ## Perform the forward pass through the diffusion process to obtain the noisy inputs
+        x_noisy = self.process.forward(inputs, batch_t, self.noise_target)
+        
+        if labels is not None:
+            return model(x_noisy, batch_t, class_labels=labels)
+        
+        return model(x_noisy, batch_t)
     
     def compute_loss(self, outputs, batch):
         """Compute the loss between model outputs and true labels.
@@ -75,4 +90,5 @@ class DiffusionTask(BaseTask):
         Returns:
             int: The size of the batch
         """
-        return batch.size(0)
+        inputs = batch[0] if self.class_conditioned else batch
+        return inputs.size(0)

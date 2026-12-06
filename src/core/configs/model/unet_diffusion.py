@@ -12,3 +12,4 @@ class DiffusionUNetModelConfig(ModelConfig):
     channels: int = 3
     with_time_emb: bool = True
     convnext_mult: int = 2
+    num_classes: int | None = None

@@ -68,7 +68,8 @@ def _task_factory(task_class):
                 train_metrics=get_metrics(config.train_metrics),
                 test_metrics=get_metrics(config.test_metrics),
                 loss_fn=get_loss_fn(config.loss_fn),
-                process=_build_diffusion_process(config.process)
+                process=_build_diffusion_process(config.process),
+                class_conditioned=config.class_conditioned,
             )
         else:
             return task_class(

@@ -6,7 +6,7 @@ from .conv_next_diffusion import ConvNextBlock
 from ..core.blocks.embeddings import TimeEmbedding
 
 class UnetDiffusion(nn.Module):
-    """A timestep-conditioned U-Net that predicts the noise in an image."""
+    """Predict image noise with optional timestep and class conditioning."""
 
     def __init__(
         self,
@@ -14,7 +14,8 @@ class UnetDiffusion(nn.Module):
         dim_multipliers: tuple[int, ...] | list[int] = (1, 2, 4, 8),
         channels : int = 3,
         with_time_emb : bool = True,
-        convnext_mult : int = 2
+        convnext_mult : int = 2,
+        num_classes: int | None = None,
     ):
         super().__init__()
         
@@ -30,12 +31,22 @@ class UnetDiffusion(nn.Module):
         block_class = partial(ConvNextBlock, mult=convnext_mult)
         
         ## Create the time embedding layer if required
+        embedding_dim = dim * 4
         if with_time_emb:
-            self.time_dim = dim * 4
+            self.time_dim = embedding_dim
             self.time_embedding = TimeEmbedding(self.time_dim, self.time_dim)
         else:
             self.time_embedding = None
             self.time_dim = None
+
+        if num_classes is not None and num_classes < 1:
+            raise ValueError("num_classes must be at least 1.")
+        self.class_embedding = (
+            nn.Embedding(num_classes, embedding_dim) if num_classes is not None else None
+        )
+        
+        ## The dimension of the conditioning vector
+        condition_dim = embedding_dim if with_time_emb or num_classes is not None else None
             
         ## Create the encoder and decoder blocks
         self.encoder = nn.ModuleList([])
@@ -48,8 +59,8 @@ class UnetDiffusion(nn.Module):
             self.encoder.append(
                 nn.ModuleList(
                     [
-                        block_class(dim_in, dim_out, time_emb_dim=self.time_dim),
-                        block_class(dim_out, dim_out, time_emb_dim=self.time_dim),
+                        block_class(dim_in, dim_out, time_emb_dim=condition_dim),
+                        block_class(dim_out, dim_out, time_emb_dim=condition_dim),
                         nn.Conv2d(dim_out, dim_out, 4, 2, 1) if not is_last else nn.Identity()   
                     ]
                 )
@@ -57,8 +68,8 @@ class UnetDiffusion(nn.Module):
         
         
         mid_dim = dims[-1]
-        self.mid_block1 = block_class(mid_dim, mid_dim, time_emb_dim=self.time_dim)
-        self.mid_block2 = block_class(mid_dim, mid_dim, time_emb_dim=self.time_dim)
+        self.mid_block1 = block_class(mid_dim, mid_dim, time_emb_dim=condition_dim)
+        self.mid_block2 = block_class(mid_dim, mid_dim, time_emb_dim=condition_dim)
         
         ## Create the decoder blocks
         for ind, (dim_in, dim_out) in enumerate(reversed(in_out_dims)):
@@ -67,8 +78,8 @@ class UnetDiffusion(nn.Module):
             self.decoder.append(
                 nn.ModuleList(
                     [
-                        block_class(dim_out * 2, dim_in, time_emb_dim=self.time_dim),
-                        block_class(dim_in, dim_in, time_emb_dim=self.time_dim),
+                        block_class(dim_out * 2, dim_in, time_emb_dim=condition_dim),
+                        block_class(dim_in, dim_in, time_emb_dim=condition_dim),
                         nn.ConvTranspose2d(dim_in, dim_in, 4, 2, 1) if not is_last else nn.Identity()
                     ]
                 )
@@ -80,11 +91,23 @@ class UnetDiffusion(nn.Module):
         
 
 
-    def forward(self, x: torch.Tensor, timesteps: torch.Tensor) -> torch.Tensor:
+    def forward(
+        self,
+        x: torch.Tensor,
+        timesteps: torch.Tensor,
+        class_labels: torch.Tensor | None = None,
+    ) -> torch.Tensor:
         
         x = self.init_conv(x)
         
         t = self.time_embedding(timesteps) if self.time_embedding is not None else None
+        if self.class_embedding is not None:
+            if class_labels is None or class_labels.shape != (x.shape[0],):
+                raise ValueError("Class-conditioned diffusion requires one label per image.")
+            class_condition = self.class_embedding(class_labels)
+            t = class_condition if t is None else t + class_condition
+        elif class_labels is not None:
+            raise ValueError("Set num_classes on the diffusion U-Net to use class labels.")
         
         ## Skip connections for the encoder
         h = []

@@ -7,3 +7,4 @@ from .base import TaskConfig
 class DiffusionTaskConfig(TaskConfig):
     type: str = "diffusion"
     process: dict = field(kw_only=True)
+    class_conditioned: bool = False
