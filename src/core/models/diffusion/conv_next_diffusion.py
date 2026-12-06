@@ -1,6 +1,5 @@
 import torch
 from torch import nn
-from ..core.blocks.embeddings import TimeEmbedding
 
 
 class ConvNextBlock(nn.Module):
@@ -18,8 +17,12 @@ class ConvNextBlock(nn.Module):
 
         hidden_dim = output_dim * mult
 
-        # Temporal projection
-        self.time_mlp = TimeEmbedding(time_emb_dim, input_dim)
+        ## Temporal projection
+        self.time_mlp = (
+            nn.Sequential(nn.GELU(), nn.Linear(time_emb_dim, input_dim))
+            if time_emb_dim is not None
+            else None
+        )
 
         # Spatial feature extraction
         self.ds_conv = nn.Conv2d(

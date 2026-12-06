@@ -21,18 +21,18 @@ class UnetDiffusion(nn.Module):
         self.channels = channels
         
         self.init_dim = dim // 3 * 2
-        self.init_conv = nn.Conv2d(dim, self.init_dim, kernel_size=7, padding=3)
         
         ## Calculate the dim for each layer based on the multipliers
         dims = [self.init_dim * m for m in dim_multipliers]
         in_out_dims = list(zip(dims[:-1], dims[1:]))
+        self.init_conv = nn.Conv2d(channels, dims[0], kernel_size=7, padding=3)
             
         block_class = partial(ConvNextBlock, mult=convnext_mult)
         
         ## Create the time embedding layer if required
         if with_time_emb:
             self.time_dim = dim * 4
-            self.time_embedding = TimeEmbedding(self.time_dim, dim)
+            self.time_embedding = TimeEmbedding(self.time_dim, self.time_dim)
         else:
             self.time_embedding = None
             self.time_dim = None
@@ -74,9 +74,8 @@ class UnetDiffusion(nn.Module):
                 )
             )
             
-        out_dim = channels
         self.final_conv = nn.Sequential(
-            block_class(dim, dim), nn.Conv2d(dim, out_dim, 1)
+            block_class(dims[0], dim), nn.Conv2d(dim, channels, 1)
         )
         
 
