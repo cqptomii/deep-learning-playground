@@ -125,9 +125,10 @@ class UnetDiffusion(nn.Module):
         h = []
         
         ## Encoder blocks
-        for block1, block2, downsample in self.encoder:
+        for block1, block2, attn,  downsample in self.encoder:
             x = block1(x, t)
             x = block2(x, t)
+            x = attn(x)
             ## Store the output for skip connections
             h.append(x)
             x = downsample(x)
@@ -138,11 +139,12 @@ class UnetDiffusion(nn.Module):
         x = self.mid_block2(x, t)
         
         ## Decoder blocks
-        for block1, block2, upsample in self.decoder:
+        for block1, block2, attn,  upsample in self.decoder:
             ## Concatenate the skip connection
             x = torch.cat((x, h.pop()), dim=1)
             x = block1(x, t)
             x = block2(x, t)
+            x = attn(x)
             x = upsample(x)
         
         x = self.final_conv(x)
