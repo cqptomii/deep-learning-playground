@@ -9,6 +9,7 @@ from .optimizer import (
 )
 from .callback import (
     CallbackConfig,
+    DiffusionExampleConfig,
     EarlyStoppingConfig,
     MaskExampleConfig,
     MetricLoggerConfig,
@@ -64,6 +65,7 @@ __all__ = [
     "CosineAnnealingLRConfig",
     "ConfusionMatrixConfig",
     "DiceConfig",
+    "DiffusionExampleConfig",
     "EarlyStoppingConfig",
     "ExponentialLRConfig",
     "IoUConfig",

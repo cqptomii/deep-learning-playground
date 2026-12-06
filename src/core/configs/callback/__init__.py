@@ -1,4 +1,5 @@
 from .base import CallbackConfig
+from .diffusion_examples import DiffusionExampleConfig
 from .early_stopping import EarlyStoppingConfig
 from .mask_examples import MaskExampleConfig
 from .metric_logger import MetricLoggerConfig
@@ -8,6 +9,7 @@ from .visualization import VisualizationCallbackConfig
 
 __all__ = [
     "CallbackConfig",
+    "DiffusionExampleConfig",
     "EarlyStoppingConfig",
     "MaskExampleConfig",
     "MetricLoggerConfig",

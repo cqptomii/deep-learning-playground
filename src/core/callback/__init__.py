@@ -1,4 +1,5 @@
 from ..configs import (
+    DiffusionExampleConfig,
     EarlyStoppingConfig,
     MaskExampleConfig,
     MetricLoggerConfig,
@@ -9,7 +10,8 @@ from ..configs import (
 from .base_callback import BaseCallback
 from .callback_registry import CallbackRegistry
 from .early_stopping import EarlyStopping
-from .mask_examples import MaskExampleCallback
+from .examples.diffusion_examples import DiffusionExampleCallback
+from .examples.mask_examples import MaskExampleCallback
 from .metric_logger import MetricLogger
 from .model_checkpoint import ModelCheckpoint
 from .progress_callback import ProgressCallback
@@ -18,6 +20,9 @@ from .visualization_callback import VisualizationCallback
 
 def __init_callbacks():
     """Initialize the callback registry with the available callbacks."""
+    CallbackRegistry.register(
+        "diffusion_examples", DiffusionExampleCallback, DiffusionExampleConfig
+    )
     CallbackRegistry.register("early_stopping", EarlyStopping, EarlyStoppingConfig)
     CallbackRegistry.register("mask_examples", MaskExampleCallback, MaskExampleConfig)
     CallbackRegistry.register("metric_logger", MetricLogger, MetricLoggerConfig)
@@ -56,6 +61,7 @@ __all__ = [
     "BaseCallback",
     "CallbackRegistry",
     "get_callback",
+    "DiffusionExampleCallback",
     "EarlyStopping",
     "MaskExampleCallback",
     "MetricLogger",

@@ -5,7 +5,7 @@ import numpy as np
 import torch
 from matplotlib.patches import Patch
 
-from .base_callback import BaseCallback
+from ..base_callback import BaseCallback
 
 _PALETTE = np.array(
     [
