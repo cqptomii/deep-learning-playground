@@ -3,7 +3,7 @@ from torch import nn
 from ..core.blocks.embeddings import TimeEmbedding
 
 
-class ConvNeXtBlock(nn.Module):
+class ConvNextBlock(nn.Module):
     """
     ConvNeXt-inspired block with optional time conditioning
     for diffusion models.

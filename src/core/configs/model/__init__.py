@@ -1,10 +1,12 @@
 from .base import ModelConfig, ModelWeightsConfig
 from .custom import CustomModelConfig
+from .unet_diffusion import DiffusionUNetModelConfig
 from .torchvision import TorchvisionModelConfig
 from .unet import UNetModelConfig
 
 __all__ = [
     "CustomModelConfig",
+    "DiffusionUNetModelConfig",
     "ModelConfig",
     "ModelWeightsConfig",
     "TorchvisionModelConfig",

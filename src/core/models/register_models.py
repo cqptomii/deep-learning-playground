@@ -1,6 +1,15 @@
-from ..configs.model import CustomModelConfig, TorchvisionModelConfig, UNetModelConfig
+from core.models.diffusion.unet import DiffusionUNet
+
+from ..configs.model import (
+    CustomModelConfig,
+    DiffusionUNetModelConfig,
+    TorchvisionModelConfig,
+    UNetModelConfig,
+)
+
 from .model_registry import MODEL_REGISTRY, ModelRegistry
 from .model_zoo import ModelZoo
+from .diffusion import UnetDiffusion
 from .segmentation.unet.builder import UNetBuilder
 
 _REGISTERED = False
@@ -104,8 +113,19 @@ def build_unet_model(config: UNetModelConfig):
     )
 
 
+def build_diffusion_unet(config: DiffusionUNetModelConfig):
+    """Build a timestep-conditioned U-Net for noise prediction."""
+    return UnetDiffusion(
+        in_channels=config.in_channels,
+        out_channels=config.out_channels,
+        base_channels=config.base_channels,
+        channel_multipliers=config.channel_multipliers,
+        time_embedding_dim=config.time_embedding_dim,
+    )
+
+
 def register_models() -> None:
-    """Register the ``torchvision``, ``custom`` and ``unet`` model sources.
+    """Register the ``torchvision``, ``custom`` and U-Net model sources.
 
     A second call does nothing.
     """
@@ -120,4 +140,9 @@ def register_models() -> None:
     )
     ModelRegistry.register("custom", CustomModelConfig, build_custom_model)
     ModelRegistry.register("unet", UNetModelConfig, build_unet_model)
+    ModelRegistry.register(
+        "diffusion_unet",
+        DiffusionUNetModelConfig,
+        build_diffusion_unet,
+    )
     _REGISTERED = True
