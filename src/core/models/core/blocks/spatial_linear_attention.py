@@ -20,9 +20,12 @@ class SpatialLinearAttention(nn.Module):
         hidden_dim = dim_head * heads
         
         ## Create the QKV projection layer
-        self.to_qkv = nn.Linear(dim, hidden_dim * 3, bias=False)
+        self.to_qkv = nn.Conv2d(dim, hidden_dim * 3, 1, bias=False)
         ## Create the output projection layer
-        self.to_out = nn.Linear(hidden_dim, dim)
+        self.to_out = nn.Sequential(
+            nn.Conv2d(hidden_dim, dim, 1), 
+            nn.GroupNorm(1, dim)
+        )
         
         
     def forward(self, x):
@@ -36,14 +39,14 @@ class SpatialLinearAttention(nn.Module):
         """
         
         ## Batch size, number of channels, height, and width of the input tensor
-        b, channels, h_channel, w_channel = x.shape
+        _, _, h_channel, w_channel = x.shape
         
         ## Divide the input tensor into query, key, and value tensors
         qkv = self.to_qkv(x).chunk(3, dim=1)
         
         ## Reshape the query, key and value for multi-head attention
         q, k, v = map(
-            lambda t: rearrange(t, "b (heads c) x y -> b head c (x y)", heads=self.heads).contiguous(), qkv
+            lambda t: rearrange(t, "b (heads c) x y -> b heads c (x y)", heads=self.heads).contiguous(), qkv
         )
         
         ## Apply softmax to the query and key tensors along the appropriate dimensions

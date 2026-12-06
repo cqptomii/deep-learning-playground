@@ -22,9 +22,9 @@ class SpatialAttention(nn.Module):
         hidden_dim = dim_head * heads
         
         ## Create the QKV projection layer
-        self.to_qkv = nn.Linear(dim, hidden_dim * 3, bias=False)
+        self.to_qkv = nn.Conv2d(dim, hidden_dim * 3, 1, bias=False)
         ## Create the output projection layer
-        self.to_out = nn.Linear(hidden_dim, dim)
+        self.to_out = nn.Conv2d(hidden_dim, dim, 1)
         
     def forward(self, x):
         """Forward method of the attention block
@@ -36,14 +36,14 @@ class SpatialAttention(nn.Module):
             torch.Tensor: The output tensor after applying attention.
         """
         
-        b, channels, h_channel, w_channel = x.shape
+        _, _, h_channel, w_channel = x.shape
         
         ## Divide the input tensor into query, key, and value tensors
         qkv = self.to_qkv(x).chunk(3, dim=1)
         
         ## Reshape the query, key, and value tensors for multi-head attention
         q, k, v = map(
-            lambda t: rearrange(t, "b (h c) x y -> b h c (x y)", h=self.heads).contiguous(), qkv
+            lambda t: rearrange(t, "b (h d) x y -> b h (x y) d", h=self.heads).contiguous(), qkv
         )
         
         ## Compute the attention scores using scaled dot-product attention
