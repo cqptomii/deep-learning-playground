@@ -1,5 +1,3 @@
-from core.models.diffusion.unet import DiffusionUNet
-
 from ..configs.model import (
     CustomModelConfig,
     DiffusionUNetModelConfig,
@@ -116,11 +114,11 @@ def build_unet_model(config: UNetModelConfig):
 def build_diffusion_unet(config: DiffusionUNetModelConfig):
     """Build a timestep-conditioned U-Net for noise prediction."""
     return UnetDiffusion(
-        in_channels=config.in_channels,
-        out_channels=config.out_channels,
-        base_channels=config.base_channels,
-        channel_multipliers=config.channel_multipliers,
-        time_embedding_dim=config.time_embedding_dim,
+        dim=config.dim,
+        dim_multipliers=config.dim_multipliers,
+        channels=config.channels,
+        with_time_emb=config.with_time_emb,
+        convnext_mult=config.convnext_mult
     )
 
 

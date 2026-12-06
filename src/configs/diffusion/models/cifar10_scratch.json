@@ -1,17 +1,9 @@
 {
-        "name": "unet",
-        "type": "unet",
-        "use_skip_connections": true,
-        "use_pretrained": "scratch",
-        "weights": {
-            "name": "",
-            "weight_path": null
-        },
-        "encoder": {
-            "type": "unet",
-            "input_channels": 3
-        },
-        "decoder": {
-            "type": "unet"
-        }
-    }
+    "name": "diffusion_unet",
+    "type": "diffusion_unet",
+    "dim": 32,
+    "dim_multipliers": [1, 2, 4],
+    "channels": 3,
+    "with_time_emb": true,
+    "convnext_mult": 2
+}

@@ -1,13 +1,14 @@
 {
-    "batch_size": 16,
+    "batch_size": 128,
     "epochs": 3,
     "device": "cuda",
     "use_grad_clip": false,
     "num_workers": 4,
-    "output_dir": "./outputs",
+    "output_dir": "./outputs/diffusion",
     "dataset": "datasets/cifar10.json",
     "model": "models/cifar10_scratch.json",
     "data_augmentation": {
+        "input_size": [32, 32],
         "train": null,
         "validation": null
     },
@@ -28,7 +29,7 @@
                     "type": "diffusion",
                     "name": "fid",
                     "config": {
-                        "num_samples": 2048
+                        "num_samples": 256
                     }
                 }
             ]
@@ -41,6 +42,7 @@
     "scheduler": null,
     "visualizers": {},
     "callbacks" : {
+        "progress_callback": {},
         "model_checkpoint": {
             "save_dir": "checkpoints",
             "monitor": "val_loss",
