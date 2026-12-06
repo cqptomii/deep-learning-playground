@@ -4,6 +4,8 @@ from torch import nn
 from torch.nn import functional as F
 from .conv_next_diffusion import ConvNextBlock
 from ..core.blocks.embeddings import TimeEmbedding
+from ..core.blocks.residual_attention import ResidualAttentionBlock
+
 
 class UnetDiffusion(nn.Module):
     """Predict image noise with optional timestep and class conditioning."""
@@ -14,6 +16,7 @@ class UnetDiffusion(nn.Module):
         dim_multipliers: tuple[int, ...] | list[int] = (1, 2, 4, 8),
         channels : int = 3,
         with_time_emb : bool = True,
+        with_attn : bool = True,
         convnext_mult : int = 2,
         num_classes: int | None = None,
     ):
@@ -59,9 +62,13 @@ class UnetDiffusion(nn.Module):
             self.encoder.append(
                 nn.ModuleList(
                     [
+                        ## Encoder blocks
                         block_class(dim_in, dim_out, time_emb_dim=condition_dim),
                         block_class(dim_out, dim_out, time_emb_dim=condition_dim),
-                        nn.Conv2d(dim_out, dim_out, 4, 2, 1) if not is_last else nn.Identity()   
+                        ## Attention block
+                        ResidualAttentionBlock(dim_out, linear=True) if with_attn else nn.Identity(),
+                        ## Downsample
+                        nn.Conv2d(dim_out, dim_out, 4, 2, 1) if not is_last else nn.Identity(),
                     ]
                 )
             )
@@ -69,6 +76,7 @@ class UnetDiffusion(nn.Module):
         
         mid_dim = dims[-1]
         self.mid_block1 = block_class(mid_dim, mid_dim, time_emb_dim=condition_dim)
+        self.mid_attn = ResidualAttentionBlock(mid_dim) if with_attn else nn.Identity()
         self.mid_block2 = block_class(mid_dim, mid_dim, time_emb_dim=condition_dim)
         
         ## Create the decoder blocks
@@ -78,8 +86,12 @@ class UnetDiffusion(nn.Module):
             self.decoder.append(
                 nn.ModuleList(
                     [
+                        ## Decoder blocks
                         block_class(dim_out * 2, dim_in, time_emb_dim=condition_dim),
                         block_class(dim_in, dim_in, time_emb_dim=condition_dim),
+                        ## Attention block
+                        ResidualAttentionBlock(dim_in, linear=True) if with_attn else nn.Identity(),
+                        ## Upsample
                         nn.ConvTranspose2d(dim_in, dim_in, 4, 2, 1) if not is_last else nn.Identity()
                     ]
                 )
@@ -122,6 +134,7 @@ class UnetDiffusion(nn.Module):
     
         ## Middle blocks
         x = self.mid_block1(x, t)
+        x = self.mid_attn(x)
         x = self.mid_block2(x, t)
         
         ## Decoder blocks
