@@ -1,0 +1,10 @@
+{
+    "name": "diffusion_unet",
+    "type": "diffusion_unet",
+    "dim": 32,
+    "dim_multipliers": [1, 2, 4],
+    "channels": 3,
+    "with_time_emb": true,
+    "with_attn": false,
+    "convnext_mult": 2
+}

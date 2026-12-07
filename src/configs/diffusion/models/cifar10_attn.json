@@ -5,5 +5,6 @@
     "dim_multipliers": [1, 2, 4],
     "channels": 3,
     "with_time_emb": true,
+    "with_attn": true,
     "convnext_mult": 2
 }

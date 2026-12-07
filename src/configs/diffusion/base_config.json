@@ -1,12 +1,12 @@
 {
-    "batch_size": 128,
-    "epochs": 3,
+    "batch_size": 64,
+    "epochs": 20,
     "device": "cuda",
     "use_grad_clip": false,
     "num_workers": 4,
-    "output_dir": "./outputs/diffusion",
+    "output_dir": "./outputs/diffusion/class_conditioned_noattn",
     "dataset": "datasets/cifar10.json",
-    "model": "models/cifar10_scratch.json",
+    "model": "models/cifar10_noattn.json",
     "data_augmentation": {
         "input_size": [32, 32],
         "train": null,
@@ -14,12 +14,17 @@
     },
     "task" : {
         "type": "diffusion",
+        "class_conditioned": true,
         "loss_fn": "smooth_l1",
         "process": {
             "architecture": "ddpm",
             "schedule": {
-                "name": "cosine",
+                "name": "linear",
                 "T": 1000
+            },
+            "clip_x0": {
+                "mean": [0.485, 0.456, 0.406],
+                "std": [0.229, 0.224, 0.225]
             }
         },
         "metrics": {
@@ -29,7 +34,7 @@
                     "type": "diffusion",
                     "name": "fid",
                     "config": {
-                        "num_samples": 256
+                        "num_samples": 64
                     }
                 }
             ]
@@ -37,12 +42,18 @@
     },
     "optimizer": {
         "name": "adam",
-        "lr": 0.001
+        "lr": 0.002
     },
     "scheduler": null,
     "visualizers": {},
     "callbacks" : {
         "progress_callback": {},
+        "diffusion_examples": {
+            "example_amount": 5,
+            "frequency": 1,
+            "mean": [0.485, 0.456, 0.406],
+            "std": [0.229, 0.224, 0.225]
+        },
         "model_checkpoint": {
             "save_dir": "checkpoints",
             "monitor": "val_loss",
