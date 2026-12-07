@@ -19,6 +19,7 @@ def _build_diffusion_process(process_config: dict):
 
     Args:
         process_config: Mapping with ``architecture`` and ``schedule`` entries.
+            For DDPM, ``clip_x0`` can supply the training normalization.
     """
 
     schedule_config = process_config.get("schedule")
@@ -35,7 +36,7 @@ def _build_diffusion_process(process_config: dict):
 
     architecture_name = process_config.get("architecture")
     if architecture_name == "ddpm":
-        architecture = DDPM(schedule=schedule)
+        architecture = DDPM(schedule=schedule, clip_x0=process_config.get("clip_x0"))
     elif architecture_name == "ddim":
         architecture = DDIM(schedule=schedule)
     else:

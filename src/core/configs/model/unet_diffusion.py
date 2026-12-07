@@ -11,5 +11,6 @@ class DiffusionUNetModelConfig(ModelConfig):
     dim_multipliers: tuple[int, ...] | list[int] = (1, 2, 4, 8)
     channels: int = 3
     with_time_emb: bool = True
+    with_attn: bool = True
     convnext_mult: int = 2
     num_classes: int | None = None

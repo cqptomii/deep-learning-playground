@@ -1,20 +1,58 @@
 from .schedules.noise_schedule import NoiseSchedule
 import torch
 from tqdm import tqdm
+from typing import Mapping, Sequence
 
 class DDPM:
 
-    def __init__(self, schedule : NoiseSchedule):
+    def __init__(self, schedule : NoiseSchedule, clip_x0 : Mapping[str, Sequence[float]] | None = None):
         """DDPM constructor
 
         Args:
             schedule (NoiseSchedule): schedule instance that defines the noise schedule for the diffusion process
+            clip_x0: Optional mean and std of the training image normalization.
         """
         self.schedule = schedule
         self._device_constants = {}
         
         ## Compute the constants for the diffusion process based on the schedule
-        self.diffusion_constants = schedule.get_alpha_beta()              
+        self.diffusion_constants = schedule.get_alpha_beta()
+        self._x0_bounds = None
+        if clip_x0 is not None:
+            self._x0_bounds = self._normalized_pixel_bounds(clip_x0)
+            constants = self.diffusion_constants
+            denominator = 1 - constants["alphas_cumprod"]
+            coef_x0 = constants["betas"] * constants["sqrt_alphas_cumprod_prev"] / denominator
+            # The final posterior mean equals the clean estimate exactly.
+            coef_x0[0] = 1.0
+            constants["posterior_mean_coef_x0"] = coef_x0
+            constants["posterior_mean_coef_xt"] = (
+                constants["alphas"].sqrt() * (1 - constants["alphas_cumprod_prev"])
+                / denominator
+            )
+
+    @staticmethod
+    def _normalized_pixel_bounds(normalization: Mapping[str, Sequence[float]]) -> torch.Tensor:
+        """Compute the bounds for normalized pixels based on the training normalization mean and std."""
+        ## Validate the input normalization dictionary
+        if not isinstance(normalization, Mapping) or set(normalization) != {"mean", "std"}:
+            raise ValueError("clip_x0 requires the training normalization mean and std.")
+        
+        mean = torch.as_tensor(normalization["mean"], dtype=torch.float32, device="cpu")
+        std = torch.as_tensor(normalization["std"], dtype=torch.float32, device="cpu")
+        
+        if mean.ndim != 1 or mean.numel() == 0 or mean.shape != std.shape:
+            raise ValueError("clip_x0 mean and std must be nonempty vectors of the same length.")
+        
+        if (std <= 0).any() or not torch.isfinite(std).all():
+            raise ValueError("clip_x0 requires strictly positive, finite std.")
+        
+        bounds = torch.stack((-mean / std, (1 - mean) / std))
+        
+        if not torch.isfinite(bounds).all():
+            raise ValueError("clip_x0 must produce finite bounds for normalized pixels.")
+        
+        return bounds
     
     def _extract(self, constant, x_shape, batch_t):
         """Extract the relevant information from the constant tensor
@@ -29,14 +67,18 @@ class DDPM:
         batch_size = x_shape[0]
         
         ## Extract the relevant values from the constant tensor based on the time steps
-        cache_key = (constant.data_ptr(), batch_t.device)
-        device_constant = self._device_constants.get(cache_key)
-        if device_constant is None:
-            device_constant = constant.to(batch_t.device)
-            self._device_constants[cache_key] = device_constant
-
-        out = device_constant.gather(0, batch_t)
+        out = self._on_device(constant, batch_t.device).gather(0, batch_t)
         return out.reshape(batch_size, *((1,) * (len(x_shape) - 1)))
+
+    def _on_device(self, constant: torch.Tensor, device: torch.device) -> torch.Tensor:
+        cache_key = (constant.data_ptr(), device)
+        device_constant = self._device_constants.get(cache_key)
+        
+        if device_constant is None:
+            device_constant = constant.to(device)
+            self._device_constants[cache_key] = device_constant
+        
+        return device_constant
     
     def forward(self, batch_x_0, batch_t, noise = None):
         """Forward method of the diffusion model
@@ -69,12 +111,33 @@ class DDPM:
         """
         
         ## Extract the constants for the calculation of p_theta(x_t-1, x_t)
-        beta_t = self._extract(self.diffusion_constants['betas'], batch_x_t.shape, batch_t)
-        sqrt_recipe_alpha = self._extract(self.diffusion_constants['sqrt_recip_alphas'], batch_x_t.shape, batch_t)
-        sqrt_one_minus_alphas_cumprod_t = self._extract(self.diffusion_constants['sqrt_one_minus_alphas_cumprod'], batch_x_t.shape, batch_t)
+        constants = self.diffusion_constants
+        shape = batch_x_t.shape
+        sqrt_one_minus_alpha_bar = self._extract(
+            constants["sqrt_one_minus_alphas_cumprod"], shape, batch_t
+        )
         
         ## Calculate the mean of the Gaussian distribution
-        mean = sqrt_recipe_alpha * (batch_x_t - (beta_t * predicted_noise) / sqrt_one_minus_alphas_cumprod_t)
+        if self._x0_bounds is None:
+            beta_t = self._extract(constants["betas"], shape, batch_t)
+            sqrt_recip_alpha = self._extract(constants["sqrt_recip_alphas"], shape, batch_t)
+            mean = sqrt_recip_alpha * (
+                batch_x_t - beta_t * predicted_noise / sqrt_one_minus_alpha_bar
+            )
+        else:
+            bounds = self._on_device(self._x0_bounds, batch_x_t.device)
+            channels = bounds.size(1)
+            if len(shape) < 2 or channels not in (1, shape[1]):
+                raise ValueError("clip_x0 mean and std must have one value or one per image channel.")
+            lower, upper = bounds.view(2, 1, channels, *((1,) * (len(shape) - 2)))
+
+            # Recover and bound the clean estimate before computing the posterior mean.
+            sqrt_alpha_bar = self._extract(constants["sqrt_alphas_cumprod"], shape, batch_t)
+            estimated_x0 = (batch_x_t - sqrt_one_minus_alpha_bar * predicted_noise) / sqrt_alpha_bar
+            clean = estimated_x0.clamp(lower, upper)
+            coef_x0 = self._extract(constants["posterior_mean_coef_x0"], shape, batch_t)
+            coef_xt = self._extract(constants["posterior_mean_coef_xt"], shape, batch_t)
+            mean = coef_x0 * clean + coef_xt * batch_x_t
 
         ## Create a tensor to hold the predicted images
         predicted_image = torch.zeros(batch_x_t.shape).to(batch_x_t.device)
