@@ -1,0 +1,13 @@
+{
+    "name": "cifar10",
+    "type": "torchvision",
+    "data_path": "./data_input/cifar10",
+    "download": true,
+    "target_type": "label",
+    "validation_ratio": [0.7, 0.15],
+    "splitting": {
+        "strategy": "random",
+        "ratio": [0.7, 0.15, 0.15],
+        "random_seed": 42
+    }
+}

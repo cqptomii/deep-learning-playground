@@ -1,0 +1,15 @@
+{
+    "name": "vae",
+    "type": "vae",
+    "image_size": [32, 32],
+    "channels": 3,
+    "latent_dim": 32,
+    "class_embedding_dim": 16,
+    "encoder": {
+        "type": "unet"
+    },
+    "decoder": {
+        "type": "conv",
+        "channels": [128, 64, 32]
+    }
+}
