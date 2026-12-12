@@ -71,4 +71,5 @@ def get_loss_fn(loss_fn: str):
 
 LossRegistry.register("cross_entropy", nn.CrossEntropyLoss)
 LossRegistry.register("smooth_l1", nn.SmoothL1Loss)
+LossRegistry.register("mse", nn.MSELoss)
 LossRegistry.register("cross_dice", CrossDiceLoss)
