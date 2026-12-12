@@ -1,10 +1,16 @@
 from ..loss_registry import get_loss_fn
 from ..metrics import get_metrics
-from ..configs import ClassificationTaskConfig, SegmentationTaskConfig, DiffusionTaskConfig
+from ..configs import (
+    ClassificationTaskConfig,
+    DiffusionTaskConfig,
+    SegmentationTaskConfig,
+    VAETaskConfig,
+)
 from .base_task import BaseTask
 from .classification_task import ClassificationTask
 from .segmentation_task import SegmentationTask
 from .diffusion_task import DiffusionTask
+from .vae_task import VAETask
 from .task_registry import TaskRegistry
 
 from ..models.diffusion import LinearSchedule, CosineSchedule, DDPM, DDIM
@@ -64,20 +70,24 @@ def _task_factory(task_class):
             The task instance.
         """
         
+        settings = {
+            "train_metrics": get_metrics(config.train_metrics),
+            "test_metrics": get_metrics(config.test_metrics),
+            "loss_fn": get_loss_fn(config.loss_fn),
+        }
         if config.type == "diffusion":
             return task_class(
-                train_metrics=get_metrics(config.train_metrics),
-                test_metrics=get_metrics(config.test_metrics),
-                loss_fn=get_loss_fn(config.loss_fn),
+                **settings,
                 process=_build_diffusion_process(config.process),
                 class_conditioned=config.class_conditioned,
             )
-        else:
+        if config.type == "vae":
             return task_class(
-                train_metrics=get_metrics(config.train_metrics),
-                test_metrics=get_metrics(config.test_metrics),
-                loss_fn=get_loss_fn(config.loss_fn),
+                **settings,
+                class_conditioned=config.class_conditioned,
+                beta_kl=config.beta_kl,
             )
+        return task_class(**settings)
 
     return factory
 
@@ -106,6 +116,7 @@ def register_tasks() -> None:
         DiffusionTaskConfig,
         _task_factory(DiffusionTask),
     )
+    TaskRegistry.register("vae", VAETaskConfig, _task_factory(VAETask))
     _REGISTERED = True
 
 
@@ -124,20 +135,21 @@ def get_task(task_type: str, train_metrics=None, test_metrics=None, loss_fn=None
     Returns:
         The task produced by ``TaskRegistry.build``.
     """
-    return TaskRegistry.build(
-        {
-            "type": task_type,
-            "train_metrics": train_metrics or [],
-            "test_metrics": test_metrics or [],
-            "loss_fn": loss_fn or "cross_entropy",
-        }
-    )
+    config = {
+        "type": task_type,
+        "train_metrics": train_metrics or [],
+        "test_metrics": test_metrics or [],
+    }
+    if loss_fn:
+        config["loss_fn"] = loss_fn
+    return TaskRegistry.build(config)
 
 
 __all__ = [
     "BaseTask",
     "ClassificationTask",
     "SegmentationTask",
+    "VAETask",
     "TaskRegistry",
     "get_task",
 ]

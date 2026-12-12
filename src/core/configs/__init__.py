@@ -15,6 +15,7 @@ from .callback import (
     MetricLoggerConfig,
     ModelCheckpointConfig,
     ProgressCallbackConfig,
+    VAEExampleConfig,
     VisualizationCallbackConfig,
 )
 from .metric import (
@@ -33,7 +34,13 @@ from .scheduler import (
     SchedulerConfig,
     StepLRConfig,
 )
-from .task import ClassificationTaskConfig, TaskConfig, SegmentationTaskConfig, DiffusionTaskConfig
+from .task import (
+    ClassificationTaskConfig,
+    DiffusionTaskConfig,
+    SegmentationTaskConfig,
+    TaskConfig,
+    VAETaskConfig,
+)
 from .model import (
     CustomModelConfig,
     ModelConfig,
@@ -83,6 +90,7 @@ __all__ = [
     "OptimizerConfig",
     "PixelAccuracyConfig",
     "ProgressCallbackConfig",
+    "VAEExampleConfig",
     "RMSpropConfig",
     "ReduceLROnPlateauConfig",
     "SGDConfig",
@@ -96,6 +104,7 @@ __all__ = [
     "VisualizationCallbackConfig",
     "SegmentationTaskConfig",
     "DiffusionTaskConfig",
+    "VAETaskConfig",
     "BaseConfig",
     "EnvironmentConfig"
 ]
