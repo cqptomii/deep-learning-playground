@@ -39,6 +39,7 @@ class DiffusionTask(BaseTask):
         ## Validate that class dropout is only used when the task is class-conditioned
         if class_dropout_prob and not class_conditioned:
             raise ValueError("Class dropout requires class-conditioned diffusion.")
+        
         self.class_dropout_prob = class_dropout_prob
         
         ## Validate the ema_decay parameter to ensure it is between 0 and 1 if provided

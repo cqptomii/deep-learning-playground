@@ -60,8 +60,10 @@ class VAE(nn.Module):
         self.class_embedding = None
         condition_dim = 0
         if num_classes is not None:
+            
             if num_classes < 1 or class_embedding_dim < 1:
                 raise ValueError("num_classes and class_embedding_dim must be positive.")
+            
             self.class_embedding = nn.Embedding(num_classes, class_embedding_dim)
             condition_dim = class_embedding_dim
 
