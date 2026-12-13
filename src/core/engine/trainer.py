@@ -6,7 +6,6 @@ from .history import History
 import os
 import torch
 from typing import List
-from torch.nn.utils import clip_grad_norm_
 from torch.optim.lr_scheduler import ReduceLROnPlateau
 from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 
@@ -16,10 +15,10 @@ class Trainer:
         train_loader,
         val_loader,
         test_loader,
-        models : List[torch.nn.Module],
+        model,
         task : BaseTask,
-        optimizers : List[torch.optim.Optimizer],
-        schedulers : List[torch.optim.lr_scheduler.LRScheduler] = None,
+        optimizer : torch.optim.Optimizer,
+        scheduler = None,
         callbacks : List[BaseCallback] = None,
         device : str ="cpu",
         grad_clip=None,
@@ -34,18 +33,18 @@ class Trainer:
         self.evaluator = Evaluator(task=task, device=device)
         
         ## Model
-        self.models = [model.to(device) for model in models]
+        self.model = model.to(device)
         self.task = task
        
         ## Initialize the Exponential Moving Average (EMA) model if the task has an ema_decay attribute
         self._ema = None
         decay = getattr(task, "ema_decay", None)
         if decay is not None:
-            self._ema = AveragedModel(self.models[0], multi_avg_fn=get_ema_multi_avg_fn(decay))
-            self._ema.update_parameters(self.models[0])
+            self._ema = AveragedModel(self.model, multi_avg_fn=get_ema_multi_avg_fn(decay))
+            self._ema.update_parameters(self.model)
             
-        self.optimizers = [optimizer for optimizer in optimizers]
-        self.schedulers = [scheduler for scheduler in schedulers] if schedulers is not None else None
+        self.optimizers = _as_list(optimizer)
+        self.schedulers = [s for s in _as_list(scheduler) if s is not None]
 
         self.callbacks = callbacks or []
         self.stop_training = False    
@@ -63,8 +62,8 @@ class Trainer:
     @property
     def evaluation_model(self):
         """Use the same weights for scoring, generated examples and checkpoints."""
-        return [self._ema.module] if self._ema is not None else self.models
-    
+        return self._ema.module if self._ema is not None else self.model
+      
     def _train_epoch(self, epoch : int):
         """Method to train the model for one epoch.
 
@@ -75,15 +74,13 @@ class Trainer:
             ValueError: If no samples were processed during the training epoch.
         """
         
-        ## Set the models to training mode
-        for model in self.models:
-            model.train()
+        ## Set the model to training mode
+        self.model.train()
 
         for metric in self.task.train_metrics:
             metric.reset()
         
-        ## Init the loss for each model
-        total_loss = { model_name: 0.0 for model_name in [type(model).__name__ for model in self.models] }
+        total_loss = 0.0
         total_samples = 0
         
         ## Call the callbacks at the beginning of the training epoch
@@ -93,46 +90,24 @@ class Trainer:
                     trainer=self,
                     batch_idx=batch_idx
                 )
-                
+
             ## Move the batch data to the specified device
             batch = self.task.to_device(batch, self.device)
-
-            for index, model in enumerate(self.models):
-                
-                ## Require grad for the model
-                model.requires_grad_(True)
-                ## Disable grad for the other models
-                for j, other_model in enumerate(self.models):
-                    if j != index:
-                        other_model.requires_grad_(False)
-
-                ## Reset the gradients of the optimizer to zero before the backward pass
-                self.optimizers[index].zero_grad(set_to_none=True)
-                ## Forward pass
-                outputs = self.task.forward(model, batch)
-        
-                ## Compute the loss
-                loss = self.task.compute_loss(outputs, batch)
-                        
-                ## Backward pass
-                loss.backward()
-                
-                if self.grad_clip not in [None, False]:
-                    clip_grad_norm_(
-                        model.parameters(),
-                        self.grad_clip,
-                    )
-                
-                ## Update the model parameters
-                self.optimizers[index].step()
-                if self._ema is not None:
-                    self._ema.update_parameters(self.models[index])
-                
-                ## Update the total loss and total samples for the epoch
-                batch_size = self.task.get_batch_size(batch)
-                total_loss[type(model).__name__] += loss.item() * batch_size
             
-            ## Update the total number of samples processed during the epoch    
+            ## Optimization step (the task decides how many forward/backward passes it needs)
+            outputs, loss = self.task.train_step(
+                self.model,
+                batch,
+                self.optimizers,
+                self.grad_clip,
+            )
+
+            if self._ema is not None:
+                self._ema.update_parameters(self.model)
+            
+            ## Update the total loss and total samples for the epoch
+            batch_size = self.task.get_batch_size(batch)
+            total_loss += loss.item() * batch_size
             total_samples += batch_size
             
             ## Update the metrics for the current batch
@@ -149,9 +124,8 @@ class Trainer:
         if total_samples == 0:
             raise ValueError("No samples were processed during the training epoch.")
         
-        ## Divide the loss by the total number of samples to get the average loss for the epoch
-        results =  { 
-                model_name: loss / total_samples for model_name, loss in total_loss.items() 
+        results = {
+            "train_loss": total_loss / total_samples,
         }
         
         # Compute epoch metrics
@@ -231,11 +205,10 @@ class Trainer:
 
             ## Update the learning rate scheduler if it is provided
             for scheduler in self.schedulers:
-                if scheduler is not None:
-                    if isinstance(scheduler, ReduceLROnPlateau):
-                        scheduler.step(val_metrics["val_loss"])
-                    else:
-                        scheduler.step()
+                if isinstance(scheduler, ReduceLROnPlateau):
+                    scheduler.step(val_metrics["val_loss"])
+                else:
+                    scheduler.step()
 
         for callback in self.callbacks:
             callback.on_train_end(self)
@@ -301,15 +274,14 @@ class Trainer:
             self.test_loader = previous_loader
             self.test_example_folder = previous_folder
 
-    def save_model(self, path : str, model_index : int = 0):
+    def save_model(self, path : str):
         """Method to save the model
 
         Args:
-            model_index (int): Index of the model to save. Defaults to 0.
             path (str): Path to save the model
         """
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        torch.save(self.evaluation_model(model_index).state_dict(), path)
+        torch.save(self.evaluation_model.state_dict(), path)
         
     def get_history(self):
         """Method to get the training history
@@ -318,6 +290,15 @@ class Trainer:
             History: The training history object.
         """
         return self.history
+
+
+def _as_list(value) -> list:
+    """Wrap a single optimizer/scheduler into a list; keep sequences as lists."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    return [value]
 
 
 def _stored_metric(value):

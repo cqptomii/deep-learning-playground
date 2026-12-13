@@ -13,7 +13,7 @@ class Evaluator:
     @torch.no_grad() ## Disable gradient computation for evaluation 
     def evaluate(
         self,
-        models: List[torch.nn.Module],
+        model,
         dataloader,
         postprocessor=None,
         phase: str = "test",
@@ -24,7 +24,7 @@ class Evaluator:
         the metrics instead read the post-processed class map.
 
         Args:
-            models: List of models to evaluate.
+            model: Model set to eval by this method.
             dataloader: Batches of inputs and targets.
             postprocessor: Optional callable applied to the model output
                 before the metrics. It returns a class map.
@@ -43,41 +43,35 @@ class Evaluator:
                 if getattr(metric, "compute_on_validation", True)
             ]
 
-        ## Set the models to evaluation mode
-        for model in models:
-            model.eval()
+        model.eval()
 
         for metric in metrics:
             metric.reset()
         
-        ## Initialize the total loss and total samples
-        total_loss = { f"loss_{model_name}": 0.0 for model_name in [type(model).__name__ for model in models] }
+        total_loss = 0.0
         total_samples = 0
         
         for batch in dataloader:
             ## Move the inputs and targets to the device
             batch = self.task.to_device(batch, self.device)
 
+            ## Forward pass
+            outputs = self.task.forward(model, batch)
             
-            for index, model in enumerate(models):
-                ## Forward pass
-                outputs = self.task.forward(model, batch)
-                
-                ## Compute the loss
-                loss = self.task.compute_loss(outputs, batch)
-                batch_size = self.task.get_batch_size(batch)
-                
-                ## Update the total loss and total samples
-                total_loss[type(model).__name__] += loss.item() * batch_size
-                
-                metric_outputs = outputs
-                if postprocessor is not None:
-                    metric_outputs = _scores_from_labels(
-                        postprocessor.apply(outputs),
-                        outputs.shape[1],
-                    )
-                
+            ## Compute the loss
+            loss = self.task.compute_loss(outputs, batch)
+            batch_size = self.task.get_batch_size(batch)
+            
+            ## Update the total loss and total samples
+            total_loss += loss.item() * batch_size
             total_samples += batch_size
+
+            metric_outputs = outputs
+            if postprocessor is not None:
+                metric_outputs = _scores_from_labels(
+                    postprocessor.apply(outputs),
+                    outputs.shape[1],
+                )
             
             ## Update the metrics for the evaluation
             for metric in metrics:
@@ -91,7 +85,9 @@ class Evaluator:
         if total_samples == 0:
             raise ValueError("No samples were processed.")
 
-        results = { loss_key : total_loss[loss_key] / total_samples for loss_key in total_loss.keys() } 
+        results = {
+            "loss": total_loss / total_samples,
+        }
         
         ## Compute the metrics for the evaluation
         for metric in metrics:

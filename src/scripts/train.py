@@ -251,22 +251,26 @@ def train(environment : EnvironmentConfig, verbosity : int = 1):
         print("[Init step 4/6] Optimizer and scheduler initialization...", flush=True)
     optimizer_config = environment.optimizer
     
-    optimizer = OptimizerRegistry.build(
-        optimizer_config,
-        parameters=model.parameters(),
-    )
+    ## One optimizer per parameter group (a GAN task returns one for each sub-network)
+    optimizers = [
+        OptimizerRegistry.build(optimizer_config, parameters=parameters)
+        for parameters in task.parameter_groups(model)
+    ]
     
-    ## Create the scheduler if it's provided
+    ## Create the schedulers if provided
     scheduler_config = environment.scheduler
     if scheduler_config:
-        scheduler = SchedulerRegistry.build(
-            scheduler_config,
-            optimizer=optimizer,
-            loader=train_dataloader,
-            epochs=EPOCHS,
-        )
+        schedulers = [
+            SchedulerRegistry.build(
+                scheduler_config,
+                optimizer=optimizer,
+                loader=train_dataloader,
+                epochs=EPOCHS,
+            )
+            for optimizer in optimizers
+        ]
     else:
-        scheduler = None
+        schedulers = None
         
     if verbosity > 0:
         print("[Init step 4/6] Optimizer and scheduler ready.", flush=True)
@@ -299,8 +303,8 @@ def train(environment : EnvironmentConfig, verbosity : int = 1):
     trainer = Trainer(
         model=model,
         task=task,
-        optimizer=optimizer,
-        scheduler=scheduler,
+        optimizer=optimizers,
+        scheduler=schedulers,
         train_loader=train_dataloader,
         val_loader=validation_dataloader,
         test_loader=test_dataloader,
