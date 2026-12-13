@@ -98,6 +98,71 @@ class DDPM:
         sqrt_one_minus_alphas_cumprod_t = self._extract(self.diffusion_constants['sqrt_one_minus_alphas_cumprod'], batch_x_0.shape, batch_t)
         
         return sqrt_alphas_cumprod_t * batch_x_0 + sqrt_one_minus_alphas_cumprod_t * noise
+
+    def variational_bound_loss(self, batch_x_0, batch_x_t, predicted_noise, batch_t):
+        """Estimate the DDPM variational bound for uniformly sampled timesteps.
+
+        For ``t > 0``, the posterior and reverse-process variances are both
+        fixed to the forward posterior variance. At ``t == 0``, use the
+        continuous Gaussian decoder likelihood with variance ``beta_0``.
+        """
+        constants = self.diffusion_constants
+        shape = batch_x_t.shape
+        beta_t = self._extract(constants["betas"], shape, batch_t)
+        alpha_t = self._extract(constants["alphas"], shape, batch_t)
+        alpha_bar_t = self._extract(constants["alphas_cumprod"], shape, batch_t)
+        alpha_bar_prev = self._extract(constants["alphas_cumprod_prev"], shape, batch_t)
+        posterior_variance = self._extract(
+            constants["posterior_variance"], shape, batch_t
+        )
+
+        predicted_x_0 = (
+            batch_x_t
+            - self._extract(
+                constants["sqrt_one_minus_alphas_cumprod"], shape, batch_t
+            ) * predicted_noise
+        ) / self._extract(constants["sqrt_alphas_cumprod"], shape, batch_t)
+
+        if self._x0_bounds is not None:
+            bounds = self._on_device(self._x0_bounds, batch_x_t.device)
+            channels = bounds.size(1)
+            if len(shape) < 2 or channels not in (1, shape[1]):
+                raise ValueError(
+                    "clip_x0 mean and std must have one value or one per image channel."
+                )
+            lower, upper = bounds.view(
+                2, 1, channels, *((1,) * (len(shape) - 2))
+            )
+            predicted_x_0 = predicted_x_0.clamp(lower, upper)
+
+        denominator = 1 - alpha_bar_t
+        posterior_mean = (
+            beta_t * alpha_bar_prev.sqrt() / denominator * batch_x_0
+            + alpha_t.sqrt() * (1 - alpha_bar_prev) / denominator * batch_x_t
+        )
+        reverse_mean = (
+            beta_t * alpha_bar_prev.sqrt() / denominator * predicted_x_0
+            + alpha_t.sqrt() * (1 - alpha_bar_prev) / denominator * batch_x_t
+        )
+
+        zero_timestep = batch_t == 0
+        safe_variance = torch.where(
+            zero_timestep.reshape(-1, *((1,) * (len(shape) - 1))),
+            torch.ones_like(posterior_variance),
+            posterior_variance,
+        )
+        kl = 0.5 * (posterior_mean - reverse_mean).square() / safe_variance
+        kl = kl.flatten(start_dim=1).sum(dim=1)
+
+        decoder_variance = self._extract(constants["betas"], shape, batch_t)
+        decoder_nll = (
+            0.5 * (batch_x_0 - reverse_mean).square() / decoder_variance
+            + 0.5 * torch.log(2 * torch.pi * decoder_variance)
+        )
+        decoder_nll = decoder_nll.flatten(start_dim=1).sum(dim=1)
+
+        per_sample_vlb = torch.where(zero_timestep, decoder_nll, kl)
+        return self.schedule.T * per_sample_vlb.mean()
         
 
     @torch.no_grad()

@@ -15,7 +15,8 @@
     "task" : {
         "type": "diffusion",
         "class_conditioned": true,
-        "loss_fn": "smooth_l1",
+        "loss_fn": "mse",
+        "lambda_vlb": 0.001,
         "process": {
             "architecture": "ddpm",
             "schedule": {

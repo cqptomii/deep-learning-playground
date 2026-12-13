@@ -80,6 +80,7 @@ def _task_factory(task_class):
                 **settings,
                 process=_build_diffusion_process(config.process),
                 class_conditioned=config.class_conditioned,
+                lambda_vlb=config.lambda_vlb,
             )
         if config.type == "vae":
             return task_class(
