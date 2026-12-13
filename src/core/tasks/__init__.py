@@ -25,7 +25,7 @@ def _build_diffusion_process(process_config: dict):
 
     Args:
         process_config: Mapping with ``architecture`` and ``schedule`` entries.
-            For DDPM, ``clip_x0`` can supply the training normalization.
+            ``clip_x0`` supplies the training normalization for either sampler.
     """
 
     schedule_config = process_config.get("schedule")
@@ -41,14 +41,15 @@ def _build_diffusion_process(process_config: dict):
         raise ValueError(f"Unknown schedule type: {schedule_name!r}.")
 
     architecture_name = process_config.get("architecture")
-    if architecture_name == "ddpm":
-        architecture = DDPM(schedule=schedule, clip_x0=process_config.get("clip_x0"))
-    elif architecture_name == "ddim":
-        architecture = DDIM(schedule=schedule)
-    else:
+    architecture = {"ddpm": DDPM, "ddim": DDIM}.get(architecture_name)
+    if architecture is None:
         raise ValueError(f"Unknown architecture type: {architecture_name!r}.")
 
-    return architecture
+    return architecture(
+        schedule=schedule,
+        clip_x0=process_config.get("clip_x0"),
+        guidance_scale=process_config.get("guidance_scale", 1.0),
+    )
 
 def _task_factory(task_class):
     """Return a factory that resolves metrics and the loss before creating the task.
@@ -80,6 +81,8 @@ def _task_factory(task_class):
                 **settings,
                 process=_build_diffusion_process(config.process),
                 class_conditioned=config.class_conditioned,
+                class_dropout_prob=config.class_dropout_prob,
+                ema_decay=config.ema_decay,
                 lambda_vlb=config.lambda_vlb,
             )
         if config.type == "vae":

@@ -179,10 +179,7 @@ def register_models() -> None:
     )
     ModelRegistry.register("custom", CustomModelConfig, build_custom_model)
     ModelRegistry.register("unet", UNetModelConfig, build_unet_model)
-    ModelRegistry.register(
-        "diffusion_unet",
-        DiffusionUNetModelConfig,
-        build_diffusion_unet,
-    )
+    ModelRegistry.register("diffusion_unet",DiffusionUNetModelConfig,build_diffusion_unet,)
     ModelRegistry.register("vae", VAEModelConfig, build_vae_model)
+    
     _REGISTERED = True

@@ -101,8 +101,6 @@ class UnetDiffusion(nn.Module):
             block_class(dims[0], dim), nn.Conv2d(dim, channels, 1)
         )
         
-
-
     def forward(
         self,
         x: torch.Tensor,
@@ -153,3 +151,12 @@ class UnetDiffusion(nn.Module):
         x = self.final_conv(x)
         
         return x
+
+    @property
+    def model_name(self):
+        """Property to get the model name
+
+        Returns:
+            str: The name of the model
+        """
+        return self.__class__.__name__
