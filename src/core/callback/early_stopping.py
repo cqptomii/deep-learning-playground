@@ -13,7 +13,7 @@ class EarlyStopping(BaseCallback):
         self.min_delta = min_delta
         
         
-
+        
         ## Check if the mode is valid
         if self.mode not in ['min', 'max']:
             raise ValueError("Mode must be either 'min' or 'max'.")
@@ -28,37 +28,32 @@ class EarlyStopping(BaseCallback):
         
     def on_validation_end(self, trainer, metrics):
         
-        for i, model in enumerate(trainer.models):
-            
-            ## Get the model_name for the current model
-            model_name = type(model).__name__
-            
-            current_metric = metrics.get(f"{self.monitor}_{model_name}", None)
-            
-            ## Check if the current metric is None
-            if current_metric is None:
-                return
-            
-            ## Check if the current metric is better than the best metric
-            
-            ## For 'min' strategy, we want to minimize the metric
-            if self.mode == 'min':
-                if current_metric < self.best_loss - self.min_delta:
-                    self.best_loss = current_metric
-                    self.counter = 0
-                else:
-                    self.counter += 1
-                    if self.counter >= self.patience:
-                        print(f"Early stopping triggered. No improvement in {self.monitor} for {self.patience} consecutive validation checks.")
-                        trainer.stop_training = True
-            
-            ## For 'max' strategy, we want to maximize the metric
+        current_metric = metrics.get(self.monitor)
+        
+        ## Check if the current metric is None
+        if current_metric is None:
+            return
+        
+        ## Check if the current metric is better than the best metric
+        
+        ## For 'min' strategy, we want to minimize the metric
+        if self.mode == 'min':
+            if current_metric < self.best_loss - self.min_delta:
+                self.best_loss = current_metric
+                self.counter = 0
             else:
-                if current_metric > self.best_loss + self.min_delta:
-                    self.best_loss = current_metric
-                    self.counter = 0
-                else:
-                    self.counter += 1
-                    if self.counter >= self.patience:
-                        print(f"Early stopping triggered. No improvement in {self.monitor} for {self.patience} consecutive validation checks.")
-                        trainer.stop_training = True
+                self.counter += 1
+                if self.counter >= self.patience:
+                    print(f"Early stopping triggered. No improvement in {self.monitor} for {self.patience} consecutive validation checks.")
+                    trainer.stop_training = True
+        
+        ## For 'max' strategy, we want to maximize the metric
+        else:
+            if current_metric > self.best_loss + self.min_delta:
+                self.best_loss = current_metric
+                self.counter = 0
+            else:
+                self.counter += 1
+                if self.counter >= self.patience:
+                    print(f"Early stopping triggered. No improvement in {self.monitor} for {self.patience} consecutive validation checks.")
+                    trainer.stop_training = True

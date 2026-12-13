@@ -10,6 +10,7 @@ from .classification import AccuracyMetric
 from .components import ConfusionMatrix
 from .components.confusion_matrix import ConfusionMatrixMetric
 from .diffusion import FID
+from .gan import GANAccuracy, GANFID, GANMetricConfig
 from .metric_registry import MetricRegistry
 from .segmentation import DiceMetric, IOUMetric as IoUMetric, PixelAccuracyMetric
 from .vae import VAEFID
@@ -34,6 +35,8 @@ def __init_metrics():
     )
     MetricRegistry.register("diffusion", "fid", FID, MetricConfig)
     MetricRegistry.register("vae", "fid", VAEFID, MetricConfig)
+    MetricRegistry.register("gan", "accuracy", GANAccuracy, GANMetricConfig)
+    MetricRegistry.register("gan", "fid", GANFID, GANMetricConfig)
     
 ## Initialize the metrics registry
 __init_metrics()
