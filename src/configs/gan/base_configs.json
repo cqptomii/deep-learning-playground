@@ -1,0 +1,62 @@
+{
+    "batch_size": 64,
+    "epochs": 20,
+    "device": "cuda",
+    "use_grad_clip": true,
+    "num_workers": 4,
+    "output_dir": "./outputs/gan/gan_class_conditioned",
+    "dataset": "datasets/cifar10.json",
+    "model": "models/cifar10.json",
+    "data_augmentation": {
+        "input_size": [32, 32],
+        "train": null,
+        "validation": null
+    },
+    "task" : {
+        "type": "diffusion",
+        "loss_fn": "mse",
+        "class_conditioned": true,
+        "metrics": {
+            "train": [],
+            "test": [
+                {
+                    "type": "gan",
+                    "name": "fid",
+                    "config": {
+                        "num_samples": 64
+                    }
+                }
+            ]
+        }
+    },
+    "optimizers": {
+        "generator": {
+            "name": "adam",
+            "lr": 0.0002
+        },
+        "discriminator": {
+            "name": "adam",
+            "lr": 0.0002
+        }
+    },
+    "schedulers": {
+        "generator": null,
+        "discriminator": null
+    },
+    "visualizers": {
+        
+    },
+    "callbacks" : {
+        "progress_callback": {},
+        "model_checkpoint": {
+            "save_dir": "checkpoints",
+            "monitor": "val_loss",
+            "mode": "min"
+        },
+        "early_stopping": {
+            "monitor": "val_loss",
+            "patience": 5,
+            "mode": "min"
+        }
+    }
+}
