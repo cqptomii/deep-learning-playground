@@ -37,12 +37,14 @@ from .scheduler import (
 from .task import (
     ClassificationTaskConfig,
     DiffusionTaskConfig,
+    GANTaskConfig,
     SegmentationTaskConfig,
     TaskConfig,
     VAETaskConfig,
 )
 from .model import (
     CustomModelConfig,
+    DCGANModelConfig,
     ModelConfig,
     ModelWeightsConfig,
     TorchvisionModelConfig,
@@ -68,7 +70,9 @@ __all__ = [
     "CustomModelConfig",
     "DatasetConfig",
     "DatasetSplittingConfig",
+    "DCGANModelConfig",
     "ClassificationTaskConfig",
+    "GANTaskConfig",
     "CosineAnnealingLRConfig",
     "ConfusionMatrixConfig",
     "DiceConfig",

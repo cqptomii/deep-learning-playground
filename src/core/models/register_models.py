@@ -1,5 +1,6 @@
 from ..configs.model import (
     CustomModelConfig,
+    DCGANModelConfig,
     DiffusionUNetModelConfig,
     TorchvisionModelConfig,
     UNetModelConfig,
@@ -12,6 +13,7 @@ from .core.decoder.latent_decoder import ConvLatentDecoder, UNetLatentDecoder
 from .model_registry import MODEL_REGISTRY, ModelRegistry
 from .model_zoo import ModelZoo
 from .diffusion import UnetDiffusion
+from .gan import DCGAN
 from .segmentation.unet.builder import UNetBuilder
 from .vae import VAE
 
@@ -163,6 +165,15 @@ def build_vae_model(config: VAEModelConfig) -> VAE:
     )
 
 
+def build_dcgan_model(config: DCGANModelConfig) -> DCGAN:
+    """Build the generator and discriminator grouped in one DCGAN module."""
+    return DCGAN(
+        latent_dim=config.latent_dim,
+        base_channels=config.base_channels,
+        channels=config.channels,
+    )
+
+
 def register_models() -> None:
     """Register the built-in model sources.
 
@@ -181,5 +192,6 @@ def register_models() -> None:
     ModelRegistry.register("unet", UNetModelConfig, build_unet_model)
     ModelRegistry.register("diffusion_unet",DiffusionUNetModelConfig,build_diffusion_unet,)
     ModelRegistry.register("vae", VAEModelConfig, build_vae_model)
+    ModelRegistry.register("dcgan", DCGANModelConfig, build_dcgan_model)
     
     _REGISTERED = True

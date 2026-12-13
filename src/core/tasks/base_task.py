@@ -1,6 +1,7 @@
 from abc import ABC, abstractmethod
 from typing import List
 from torch import nn
+from torch.nn.utils import clip_grad_norm_
 
 from ..callback import CallbackRegistry
 from ..metrics import BaseMetric
@@ -40,6 +41,41 @@ class BaseTask(ABC):
     @abstractmethod
     def get_batch_size(self, batch):
         pass
+
+    def parameter_groups(self, model) -> list:
+        """Return the parameters each optimizer must update, in optimizer order.
+
+            Tasks that train several sub-networks with their own optimizer, such as
+            a GAN, override this method.
+        """
+        return [
+            model.parameters()
+        ]
+
+    def train_step(self, model, batch, optimizers, grad_clip=None):
+        """Run one optimization step on a batch.
+
+        Args:
+            model: Model to train.
+            batch: Batch already moved to the device.
+            optimizers (list): One optimizer per entry of ``parameter_groups``.
+            grad_clip: Maximum gradient norm, or None/False to disable clipping.
+
+        Returns:
+            tuple: The outputs used to update the metrics and the detached loss.
+        """
+        optimizer = optimizers[0]
+        optimizer.zero_grad(set_to_none=True)
+
+        outputs = self.forward(model, batch)
+        loss = self.compute_loss(outputs, batch)
+        loss.backward()
+
+        if grad_clip not in [None, False]:
+            clip_grad_norm_(model.parameters(), grad_clip)
+
+        optimizer.step()
+        return outputs, loss.detach()
     
     
     def get_callbacks(self, callbacks : list[dict], visualizers : List[BaseVisualizer] = [], save_path : str = "visualizations") -> list:

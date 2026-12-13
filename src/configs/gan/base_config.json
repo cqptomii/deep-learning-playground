@@ -4,22 +4,31 @@
     "device": "cuda",
     "use_grad_clip": true,
     "num_workers": 4,
-    "output_dir": "./outputs/gan/gan_class_conditioned",
+    "output_dir": "./outputs/gan/dcgan",
     "dataset": "datasets/cifar10.json",
-    "model": "models/cifar10.json",
+    "model": "models/dcgan.json",
     "data_augmentation": {
         "input_size": [32, 32],
         "train": null,
         "validation": null
     },
     "task" : {
-        "type": "diffusion",
-        "loss_fn": "mse",
-        "class_conditioned": true,
+        "type": "gan",
+        "loss_fn": "bce_logits",
+        "mean": [0.485, 0.456, 0.406],
+        "std": [0.229, 0.224, 0.225],
         "metrics": {
-            "train": [],
+            "train": [
+                {
+                    "model_index": 0,
+                    "type": "gan",
+                    "name": "accuracy",
+                    "config": {}
+                }
+            ],
             "test": [
                 {
+                    "model_index": 1,
                     "type": "gan",
                     "name": "fid",
                     "config": {
@@ -29,20 +38,12 @@
             ]
         }
     },
-    "optimizers": {
-        "generator": {
-            "name": "adam",
-            "lr": 0.0002
-        },
-        "discriminator": {
-            "name": "adam",
-            "lr": 0.0002
-        }
+    "optimizer": {
+        "name": "adam",
+        "lr": 0.0002,
+        "betas": [0.5, 0.999]
     },
-    "schedulers": {
-        "generator": null,
-        "discriminator": null
-    },
+    "scheduler": null,
     "visualizers": {
         
     },
@@ -51,11 +52,6 @@
         "model_checkpoint": {
             "save_dir": "checkpoints",
             "monitor": "val_loss",
-            "mode": "min"
-        },
-        "early_stopping": {
-            "monitor": "val_loss",
-            "patience": 5,
             "mode": "min"
         }
     }

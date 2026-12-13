@@ -3,6 +3,7 @@ from ..metrics import get_metrics
 from ..configs import (
     ClassificationTaskConfig,
     DiffusionTaskConfig,
+    GANTaskConfig,
     SegmentationTaskConfig,
     VAETaskConfig,
 )
@@ -10,6 +11,7 @@ from .base_task import BaseTask
 from .classification_task import ClassificationTask
 from .segmentation_task import SegmentationTask
 from .diffusion_task import DiffusionTask
+from .gan_task import GANTask
 from .vae_task import VAETask
 from .task_registry import TaskRegistry
 
@@ -91,6 +93,8 @@ def _task_factory(task_class):
                 class_conditioned=config.class_conditioned,
                 beta_kl=config.beta_kl,
             )
+        if config.type == "gan":
+            return task_class(**settings, mean=config.mean, std=config.std)
         return task_class(**settings)
 
     return factory
@@ -121,6 +125,7 @@ def register_tasks() -> None:
         _task_factory(DiffusionTask),
     )
     TaskRegistry.register("vae", VAETaskConfig, _task_factory(VAETask))
+    TaskRegistry.register("gan", GANTaskConfig, _task_factory(GANTask))
     _REGISTERED = True
 
 
@@ -154,6 +159,7 @@ __all__ = [
     "ClassificationTask",
     "SegmentationTask",
     "VAETask",
+    "GANTask",
     "TaskRegistry",
     "get_task",
 ]
