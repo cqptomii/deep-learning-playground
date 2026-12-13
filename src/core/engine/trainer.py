@@ -8,6 +8,7 @@ import torch
 from typing import List
 from torch.nn.utils import clip_grad_norm_
 from torch.optim.lr_scheduler import ReduceLROnPlateau
+from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn
 
 class Trainer:
     def __init__(
@@ -35,6 +36,14 @@ class Trainer:
         ## Model
         self.model = model.to(device)
         self.task = task
+       
+        ## Initialize the Exponential Moving Average (EMA) model if the task has an ema_decay attribute
+        self._ema = None
+        decay = getattr(task, "ema_decay", None)
+        if decay is not None:
+            self._ema = AveragedModel(self.model, multi_avg_fn=get_ema_multi_avg_fn(decay))
+            self._ema.update_parameters(self.model)
+            
         self.optimizer = optimizer
         self.scheduler = scheduler
 
@@ -50,6 +59,11 @@ class Trainer:
         
         ## Initialize the history where we will store the metrics for each epoch
         self.history = History()
+
+    @property
+    def evaluation_model(self):
+        """Use the same weights for scoring, generated examples and checkpoints."""
+        return self._ema.module if self._ema is not None else self.model
       
     def _train_epoch(self, epoch : int):
         """Method to train the model for one epoch.
@@ -100,6 +114,8 @@ class Trainer:
             
             ## Update the model parameters
             self.optimizer.step()
+            if self._ema is not None:
+                self._ema.update_parameters(self.model)
             
             ## Update the total loss and total samples for the epoch
             batch_size = self.task.get_batch_size(batch)
@@ -145,7 +161,7 @@ class Trainer:
 
         
         results = self.evaluator.evaluate(
-            self.model,
+            self.evaluation_model,
             self.val_loader,
             phase="validation",
         )
@@ -247,14 +263,14 @@ class Trainer:
             results = {
                 f"{prefix}_{key}": _stored_metric(value)
                 for key, value in self.evaluator.evaluate(
-                    self.model,
+                    self.evaluation_model,
                     loader,
                     phase="test",
                 ).items()
             }
             for name, processor in self.postprocessors:
                 processed = self.evaluator.evaluate(
-                    self.model,
+                    self.evaluation_model,
                     loader,
                     postprocessor=processor,
                 )
@@ -277,7 +293,7 @@ class Trainer:
             path (str): Path to save the model
         """
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
-        torch.save(self.model.state_dict(), path)
+        torch.save(self.evaluation_model.state_dict(), path)
         
     def get_history(self):
         """Method to get the training history
@@ -293,7 +309,3 @@ def _stored_metric(value):
     if torch.is_tensor(value):
         return value.detach().clone()
     return value
-            
-        
-        
-    

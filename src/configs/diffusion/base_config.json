@@ -2,11 +2,11 @@
     "batch_size": 64,
     "epochs": 20,
     "device": "cuda",
-    "use_grad_clip": false,
+    "use_grad_clip": true,
     "num_workers": 4,
-    "output_dir": "./outputs/diffusion/class_conditioned_noattn",
+    "output_dir": "./outputs/diffusion/ddim_class_conditioned_guided",
     "dataset": "datasets/cifar10.json",
-    "model": "models/cifar10_noattn.json",
+    "model": "models/cifar10_attn.json",
     "data_augmentation": {
         "input_size": [32, 32],
         "train": null,
@@ -15,10 +15,13 @@
     "task" : {
         "type": "diffusion",
         "class_conditioned": true,
+        "class_dropout_prob": 0.15,
+        "ema_decay": 0.995,
         "loss_fn": "mse",
         "lambda_vlb": 0.001,
         "process": {
-            "architecture": "ddpm",
+            "architecture": "ddim",
+            "guidance_scale": 5.0,
             "schedule": {
                 "name": "linear",
                 "T": 1000
@@ -43,7 +46,7 @@
     },
     "optimizer": {
         "name": "adam",
-        "lr": 0.002
+        "lr": 0.0002
     },
     "scheduler": null,
     "visualizers": {},

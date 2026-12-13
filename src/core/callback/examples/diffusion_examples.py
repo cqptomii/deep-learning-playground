@@ -76,7 +76,7 @@ class DiffusionExampleCallback(BaseCallback):
         real_images = torch.stack(list(examples.values()))
 
         shape = torch.Size((len(file_names), *real_images.shape[1:]))
-        model = trainer.model
+        model = trainer.evaluation_model
         was_training = model.training
         model.eval()
         try:

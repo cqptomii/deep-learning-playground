@@ -116,7 +116,10 @@ class UnetDiffusion(nn.Module):
         if self.class_embedding is not None:
             if class_labels is None or class_labels.shape != (x.shape[0],):
                 raise ValueError("Class-conditioned diffusion requires one label per image.")
-            class_condition = self.class_embedding(class_labels)
+            # Label -1 selects the unconditional branch of classifier-free guidance.
+            unconditional = class_labels == -1
+            class_condition = self.class_embedding(class_labels.masked_fill(unconditional, 0))
+            class_condition = class_condition.masked_fill(unconditional[:, None], 0)
             t = class_condition if t is None else t + class_condition
         elif class_labels is not None:
             raise ValueError("Set num_classes on the diffusion U-Net to use class labels.")

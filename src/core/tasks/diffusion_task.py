@@ -16,13 +16,10 @@ class DiffusionTask(BaseTask):
         process,
         class_conditioned: bool = False,
         lambda_vlb: float = 0.001,
+        class_dropout_prob: float = 0.0,
+        ema_decay: float | None = None,
     ):
-        """Diffusion Task constructor function
-
-        Args:
-            schedule (Baseschedule): An instance of a schedule that defines the diffusion process
-        """
-        ## Call the constructor of the BaseTask class to initialize the task with the provided metrics and loss function
+        """Train a noise predictor, optionally dropping class labels for guidance."""
         super().__init__(
             train_metrics, 
             test_metrics, 
@@ -30,6 +27,25 @@ class DiffusionTask(BaseTask):
         )
         self.process = process
         self.class_conditioned = class_conditioned
+        
+        ## Validate the class_dropout_prob parameter to ensure it is a float between 0 and 1
+        if (
+            isinstance(class_dropout_prob, bool)
+            or not isinstance(class_dropout_prob, (int, float))
+            or not 0 <= class_dropout_prob < 1
+        ):
+            raise ValueError("class_dropout_prob must be in [0, 1).")
+        
+        ## Validate that class dropout is only used when the task is class-conditioned
+        if class_dropout_prob and not class_conditioned:
+            raise ValueError("Class dropout requires class-conditioned diffusion.")
+        self.class_dropout_prob = class_dropout_prob
+        
+        ## Validate the ema_decay parameter to ensure it is between 0 and 1 if provided
+        if ema_decay is not None and not 0 < ema_decay < 1:
+            raise ValueError("ema_decay must be between zero and one.")
+        
+        self.ema_decay = ema_decay
         self.class_names: tuple[str, ...] = ()
         if (
             isinstance(lambda_vlb, bool)
@@ -84,6 +100,11 @@ class DiffusionTask(BaseTask):
         self.batch_t = batch_t
         
         if labels is not None:
+            ## Apply class dropout if specified and the model is in training mode
+            if self.class_dropout_prob and model.training:
+                drop = torch.rand(labels.shape, device=labels.device) < self.class_dropout_prob
+                labels = labels.masked_fill(drop, -1)
+            
             return model(x_noisy, batch_t, class_labels=labels)
         
         return model(x_noisy, batch_t)

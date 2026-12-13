@@ -1,12 +1,22 @@
-from .ddpm import DDPM
-from .schedules.noise_schedule import NoiseSchedule
+from typing import Mapping, Sequence
+
 import torch
 from tqdm import tqdm
 
+from .ddpm import DDPM
+from .schedules.noise_schedule import NoiseSchedule
+
+
 class DDIM(DDPM):
     
-    def __init__(self, schedule : NoiseSchedule, eta : float = 0.0):
-        super().__init__(schedule)
+    def __init__(
+        self,
+        schedule: NoiseSchedule,
+        eta: float = 0.0,
+        clip_x0: Mapping[str, Sequence[float]] | None = None,
+        guidance_scale: float = 1.0,
+    ):
+        super().__init__(schedule, clip_x0, guidance_scale=guidance_scale)
         self.eta = eta
         
    
@@ -27,8 +37,6 @@ class DDIM(DDPM):
         
         ## Extract the relevant constants for the calculation of p_theta(x_t-1, x_t)
         alphas_cumprod = self._extract(self.diffusion_constants['alphas_cumprod'], batch_x_t.shape, batch_t)
-        sqrt_alphas_cumprod_t = self._extract(self.diffusion_constants['sqrt_alphas_cumprod'], batch_x_t.shape, batch_t)
-        sqrt_one_minus_alphas_cumprod_t = self._extract(self.diffusion_constants['sqrt_one_minus_alphas_cumprod'], batch_x_t.shape, batch_t)
         
         ## Validate the batch_s values to ensure they are within the valid range
         if torch.any(batch_s < -1):
@@ -49,16 +57,9 @@ class DDIM(DDPM):
         alphas_cumprod_s = torch.where(
             terminal_mask, torch.ones_like(alphas_cumprod_s), alphas_cumprod_s
         )
-        sqrt_alphas_cumprod_t_s = torch.sqrt(alphas_cumprod_s)
-        
-        ## Calculate the mean for the sampling
-        mean = sqrt_alphas_cumprod_t_s * (
-            (batch_x_t - sqrt_one_minus_alphas_cumprod_t * predicted_noise)
-            / sqrt_alphas_cumprod_t
-        )
+        clean = self._predict_x0(batch_x_t, predicted_noise, batch_t)
+        mean = alphas_cumprod_s.sqrt() * clean
 
-        
-        
         ## Calculate the sigma factor for the DDIM sampling
         sigma_factor_a = torch.sqrt((1 - alphas_cumprod_s) / (1 - alphas_cumprod))
         sigma_factor_b = torch.sqrt(1 - (alphas_cumprod/alphas_cumprod_s))
@@ -67,18 +68,11 @@ class DDIM(DDPM):
         ## Calculate the direction term
         direction = torch.sqrt(torch.clamp(1 - alphas_cumprod_s - sigma**2, min=0.0)) * predicted_noise
         
-        ## Random noise
-        noise = torch.randn_like(batch_x_t)
-        
-        ## Calculate the predicted image at time step s
-        predicted_image = (
-            mean + direction + sigma * noise
-        )
-        
-        return predicted_image
-        
-        
-        
+        if self.eta == 0:
+            return mean + direction
+        return mean + direction + sigma * torch.randn_like(batch_x_t)
+
+    @torch.no_grad()
     def sampling(
         self,
         model,
@@ -109,7 +103,8 @@ class DDIM(DDPM):
         
         ## Initialize the batch data at time step T with random noise
         batch_x_t = torch.randn(shape).to(device)
-        model_kwargs = {"class_labels": class_labels.to(device)} if class_labels is not None else {}
+        if class_labels is not None:
+            class_labels = class_labels.to(device)
         
         for i, t in enumerate(tqdm(time_steps, desc="Sampling", total=len(time_steps), unit="step")):
             batch_t = torch.full(
@@ -127,7 +122,7 @@ class DDIM(DDPM):
             ).to(device)
             
             ## Perform the DDIM sampling step
-            predicted_noise = model(batch_x_t, batch_t, **model_kwargs)
+            predicted_noise = self._predict_noise(model, batch_x_t, batch_t, class_labels)
             batch_x_t = self.p_sample(batch_x_t, predicted_noise, batch_t, batch_s)
             
         return batch_x_t
