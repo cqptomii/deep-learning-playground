@@ -18,7 +18,7 @@ class DCGAN(nn.Module):
         base_channels: int = 64,
         channels: int = 3,
         num_classes: int | None = None,
-        class_embedding_dim: int = 128,
+        class_embedding_dim: int = 32,
     ):
         super().__init__()
         self.latent_dim = latent_dim

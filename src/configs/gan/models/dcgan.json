@@ -3,5 +3,6 @@
     "type": "dcgan",
     "latent_dim": 128,
     "base_channels": 64,
+    "class_embedding_dim": 32,
     "channels": 3
 }

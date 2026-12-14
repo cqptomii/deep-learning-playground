@@ -1,5 +1,6 @@
 
 import torch
+from torch.nn.modules.batchnorm import _BatchNorm
 from torch.nn.utils import clip_grad_norm_
 
 from .base_task import BaseTask
@@ -115,12 +116,19 @@ class GANTask(BaseTask):
         }
 
     def compute_loss(self, outputs, batch):
-        """Sum of the discriminator and generator losses (used for validation)."""
+        """Return separate discriminator and generator losses for evaluation."""
         real_logits = outputs["real_logits"]
         fake_logits = outputs["fake_logits"]
         d_loss = self._discriminator_loss(real_logits, fake_logits)
         g_loss = self.loss_fn(fake_logits, torch.ones_like(fake_logits))
-        return d_loss + g_loss
+        return {"d_loss": d_loss, "g_loss": g_loss}
+
+    def scheduler_monitor(self, optimizer_index: int) -> str:
+        if optimizer_index == 0:
+            return "val_d_loss"
+        if optimizer_index == 1:
+            return "val_g_loss"
+        raise ValueError("A GAN plateau scheduler requires the discriminator or generator optimizer.")
 
     def train_step(self, model: DCGAN, batch, optimizers, grad_clip=None):
         
@@ -159,10 +167,20 @@ class GANTask(BaseTask):
 
         ## Generator Training step: the discriminator should classify the fake images as real
         optimizer_g.zero_grad(set_to_none=True)
-        if self.class_conditioned:
-            generator_logits = model.discriminator(fake, class_labels=labels)
-        else:
-            generator_logits = model.discriminator(fake)
+        batch_norms = [
+            layer for layer in model.discriminator.modules()
+            if isinstance(layer, _BatchNorm) and layer.training and layer.track_running_stats
+        ]
+        try:
+            for layer in batch_norms:
+                layer.track_running_stats = False
+            if self.class_conditioned:
+                generator_logits = model.discriminator(fake, class_labels=labels)
+            else:
+                generator_logits = model.discriminator(fake)
+        finally:
+            for layer in batch_norms:
+                layer.track_running_stats = True
         
         g_loss = self.loss_fn(generator_logits, torch.ones_like(generator_logits))
         g_loss.backward()

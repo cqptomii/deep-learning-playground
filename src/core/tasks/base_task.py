@@ -42,6 +42,10 @@ class BaseTask(ABC):
     def get_batch_size(self, batch):
         pass
 
+    def scheduler_monitor(self, optimizer_index: int) -> str:
+        """Return the validation metric used by a plateau scheduler."""
+        return "val_loss"
+
     def example_images(self, model, batch):
         
         """Return real images and corresponding generated or reconstructed images.

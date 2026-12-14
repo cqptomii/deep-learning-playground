@@ -11,4 +11,4 @@ class DCGANModelConfig(ModelConfig):
     latent_dim: int = 128
     base_channels: int = 64
     channels: int = 3
-    class_embedding_dim: int = 128
+    class_embedding_dim: int = 32

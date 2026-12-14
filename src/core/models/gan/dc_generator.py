@@ -7,7 +7,7 @@ class DCGenerator(torch.nn.Module):
                 latent_dim: int = 128, 
                 base_channels: int = 64,
                 image_shape: tuple = (3, 32, 32),
-                class_embedding_dim : int = 128,
+                class_embedding_dim : int = 32,
                 num_classes: int | None = None
     ):
         super(DCGenerator, self).__init__()
@@ -43,7 +43,6 @@ class DCGenerator(torch.nn.Module):
             
             ## Fourth Layer : (c, 16, 16) -> image_shape
             nn.ConvTranspose2d(c, image_shape[0], kernel_size=4, stride=2, padding=1, bias=False),
-            nn.BatchNorm2d(image_shape[0]),
             nn.Tanh()
         )
 

@@ -6,9 +6,13 @@ from ..diffusion.fid import FID
 class GANFID(FID):
     """FID between real and generated GAN images in the [-1, 1] range."""
 
-    def __init__(self, num_samples: int = 2048, feature: int = 2048, model_index: int | None = None):
+    def __init__(
+        self, num_samples: int = 2048, feature: int = 2048,
+        model_index: int | None = None, compute_on_validation: bool = False,
+    ):
         if model_index not in (None, 1):
             raise ValueError("GAN FID requires model_index 1 (generator).")
+        self.compute_on_validation = compute_on_validation
         super().__init__(num_samples=num_samples, feature=feature)
 
     def update(self, outputs, batch):

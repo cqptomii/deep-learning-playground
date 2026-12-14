@@ -40,7 +40,7 @@
             "mode": "min"
         },
         "vae_examples": {
-            "save_dir": "examples/vae",
+            "save_dir": "./outputs/vae/cifar10/examples/vae",
             "example_amount": 5,
             "frequency": 1,
             "mean": [0.485, 0.456, 0.406],
