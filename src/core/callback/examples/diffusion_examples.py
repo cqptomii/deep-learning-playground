@@ -52,17 +52,25 @@ class DiffusionExampleCallback(BaseCallback):
     def _save_diffusion_examples(self, trainer, loader, folder_name: str) -> None:
         if loader is None:
             return
+        ## If no loader is available, return early
+        if loader is None:
+            return
 
         class_conditioned = getattr(trainer.task, "class_conditioned", False)
         if class_conditioned:
             class_names = trainer.task.class_names
+            
             if not class_names:
                 raise ValueError("The diffusion task needs dataset classes to save examples by class.")
+            
+            ## Generate file names for each class
             file_names = []
             for index, name in enumerate(class_names):
                 safe_name = re.sub(r"[^\w-]+", "_", name).strip("_")
                 stem = f"class_{index:02d}_{safe_name}" if safe_name else f"class_{index:02d}"
                 file_names.append(f"{stem}.png")
+            
+            ## Generate class labels
             class_labels = torch.arange(len(class_names), device=trainer.device)
             sampling_kwargs = {"class_labels": class_labels}
         else:
@@ -70,8 +78,10 @@ class DiffusionExampleCallback(BaseCallback):
             sampling_kwargs = {}
 
         examples = self._collect_examples(loader, len(file_names), class_conditioned)
+        ## If no examples were collected, return early
         if not examples:
             return
+        
         example_names = [file_names[index] for index in examples]
         real_images = torch.stack(list(examples.values()))
 

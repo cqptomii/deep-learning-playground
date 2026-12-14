@@ -15,7 +15,7 @@ from .callback import (
     MetricLoggerConfig,
     ModelCheckpointConfig,
     ProgressCallbackConfig,
-    VAEExampleConfig,
+    GenerativeExampleConfig,
     VisualizationCallbackConfig,
 )
 from .metric import (
@@ -94,7 +94,7 @@ __all__ = [
     "OptimizerConfig",
     "PixelAccuracyConfig",
     "ProgressCallbackConfig",
-    "VAEExampleConfig",
+    "GenerativeExampleConfig",
     "RMSpropConfig",
     "ReduceLROnPlateauConfig",
     "SGDConfig",

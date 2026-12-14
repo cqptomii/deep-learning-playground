@@ -61,6 +61,19 @@ class VAETask(BaseTask):
         inputs, labels = batch if self.class_conditioned else (batch, None)
         return model(inputs, class_labels=labels)
 
+    def example_images(self, model: VAE, batch):
+        """Return the real images with the image predicted by the VAE
+
+        Args:
+            model (VAE): VAE model to generate or reconstruct images
+            batch (_type_): Batch data containing real images and possibly labels
+
+        Returns:
+            _type_: A tuple of (real_images, generated_images) where real_images are the original images from the batch and generated_images are the corresponding images produced by the VAE model.
+        """
+        inputs = batch[0] if self.class_conditioned else batch
+        return inputs, self.forward(model, batch).reconstruction
+
     def compute_loss(self, outputs: VAEOutput, batch) -> torch.Tensor:
         """Method to compute the loss associated with outputs predicted
 

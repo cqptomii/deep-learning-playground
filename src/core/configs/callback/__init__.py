@@ -5,7 +5,7 @@ from .mask_examples import MaskExampleConfig
 from .metric_logger import MetricLoggerConfig
 from .model_checkpoint import ModelCheckpointConfig
 from .progress import ProgressCallbackConfig
-from .vae_examples import VAEExampleConfig
+from .generative_examples import GenerativeExampleConfig
 from .visualization import VisualizationCallbackConfig
 
 __all__ = [
@@ -16,6 +16,6 @@ __all__ = [
     "MetricLoggerConfig",
     "ModelCheckpointConfig",
     "ProgressCallbackConfig",
-    "VAEExampleConfig",
+    "GenerativeExampleConfig",
     "VisualizationCallbackConfig",
 ]

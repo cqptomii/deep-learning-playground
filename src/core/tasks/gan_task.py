@@ -53,6 +53,37 @@ class GANTask(BaseTask):
         """Optimizer order: discriminator, then generator."""
         return [model.discriminator.parameters(), model.generator.parameters()]
 
+    def example_images(self, model: DCGAN, batch):
+        """Return real images and corresponding generated or reconstructed images.
+
+        Args:
+            model: The model to generate or reconstruct images.
+            batch: A batch of data containing real images and possibly labels.
+
+        Returns:
+            tuple: A tuple of (real_images, generated_images).
+        """
+        images, labels = batch if self.class_conditioned else (batch, None)
+        z = model.sample_noise(images.size(0), images.device)
+        
+        return images, model(z, class_labels=labels)
+
+    def example_to_display(self, image, mean : list[float] | None = None, std : list[float] | None = None):
+        """Method to convert images from the Gan task space to display pixels.
+        the images are expected to be in the range [-1, 1] and will be converted to [0, 1].
+
+        Args:
+            image (_type_): _description_
+            mean (_type_, optional): _description_. Defaults to None.
+            std (_type_, optional): _description_. Defaults to None.
+
+        Returns:
+            _type_: _images converted to display pixels in the range [0, 1]. 
+        """
+        return (
+            (image.detach().cpu().float() + 1) / 2
+        ).clamp(0, 1)
+
     def forward(self, model: DCGAN, batch):
         """Score real and generated images with the discriminator.
 
@@ -63,7 +94,7 @@ class GANTask(BaseTask):
         images, labels = batch if self.class_conditioned else (batch, None)
         
         ## Generate Random noise
-        z = model.sample_noise(batch.size(0), batch.device)
+        z = model.sample_noise(images.size(0), images.device)
         
         ## Generate fake images
         if self.class_conditioned:

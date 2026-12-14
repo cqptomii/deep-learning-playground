@@ -42,6 +42,36 @@ class BaseTask(ABC):
     def get_batch_size(self, batch):
         pass
 
+    def example_images(self, model, batch):
+        
+        """Return real images and corresponding generated or reconstructed images.
+        
+        Args:
+            model: The model to generate or reconstruct images.
+            batch: A batch of data containing real images and possibly labels.
+        """
+        raise NotImplementedError(f"{type(self).__name__} does not provide examples.")
+
+    def example_to_display(self, image, mean : List[float] | None=None, std : List[float] | None=None):
+        """Convert an example from the task's image space to display pixels.
+        
+        Args:
+            image: The image to convert.
+            mean: The mean values for normalization.
+            std: The standard deviation values for normalization.
+        Returns:
+            The image converted to display pixels.
+        """
+        image = image.detach().cpu().float()
+        
+        ### If mean and std are provided, undo normalization
+        if mean is not None and std is not None:
+            mean_tensor = image.new_tensor(mean).view(-1, 1, 1)
+            std_tensor = image.new_tensor(std).view(-1, 1, 1)
+            image = image * std_tensor + mean_tensor
+        
+        return image.clamp(0, 1)
+
     def parameter_groups(self, model) -> list:
         """Return the parameters each optimizer must update, in optimizer order.
 
