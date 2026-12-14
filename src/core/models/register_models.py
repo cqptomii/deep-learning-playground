@@ -171,6 +171,8 @@ def build_dcgan_model(config: DCGANModelConfig) -> DCGAN:
         latent_dim=config.latent_dim,
         base_channels=config.base_channels,
         channels=config.channels,
+        num_classes=config.num_classes,
+        class_embedding_dim=config.class_embedding_dim,
     )
 
 

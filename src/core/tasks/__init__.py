@@ -94,7 +94,12 @@ def _task_factory(task_class):
                 beta_kl=config.beta_kl,
             )
         if config.type == "gan":
-            return task_class(**settings, mean=config.mean, std=config.std)
+            return task_class(
+                **settings, 
+                class_conditioned=config.class_conditioned,
+                mean=config.mean, 
+                std=config.std,
+            )
         return task_class(**settings)
 
     return factory

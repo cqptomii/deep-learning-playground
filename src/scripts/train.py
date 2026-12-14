@@ -7,7 +7,7 @@ from ..core.engine import Trainer
 from ..core.models import ModelRegistry
 from ..core.optimizer import OptimizerRegistry
 from ..core.scheduler import SchedulerRegistry
-from ..core.tasks import DiffusionTask, TaskRegistry, VAETask
+from ..core.tasks import DiffusionTask, GANTask, TaskRegistry, VAETask
 from ..core.visualization import process_visualizers
 from ..core.configs import EnvironmentConfig
 import torch, os
@@ -232,7 +232,7 @@ def train(environment : EnvironmentConfig, verbosity : int = 1):
     model_config : dict = environment.model
     
     ## Give the class information to a class-conditioned generative model.
-    if isinstance(task, (DiffusionTask, VAETask)) and task.class_conditioned:
+    if isinstance(task, (DiffusionTask, VAETask, GANTask)) and task.class_conditioned:
         task.class_names = _dataset_class_names(train_dataloader.dataset)
         model_config = {**model_config, "num_classes": len(task.class_names)}
         if isinstance(task, VAETask):

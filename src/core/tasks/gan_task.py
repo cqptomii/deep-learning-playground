@@ -15,28 +15,39 @@ class GANTask(BaseTask):
                 train_metrics : List[BaseMetric],
                 test_metrics : List[BaseMetric],
                 loss_fn,
+                class_conditioned : bool = False,
                 mean : List[float] | None = None,
                 std : List[float] | None = None
     ):
         super().__init__(train_metrics, test_metrics, loss_fn)
+        self.class_conditioned = class_conditioned
+        
+        if (mean is None) != (std is None):
+            raise ValueError("Both mean and std must be provided together.")
+        
+        
         self.mean = mean
         self.std = std
 
     def to_device(self, batch, device : str):
-        """Keep only the images, move them to the device and map them to [-1, 1].
+        """Move images and, when conditioned, labels to the device.
 
         Args:
             batch (_type_): Batch of (images, labels)
             device (str) : Device to move the batch to
         """
-        images, _ = batch
+        images, labels = batch
         images = images.to(device)
-        if self.mean is None or self.std is None:
-            return images
-
-        mean = torch.tensor(self.mean, device=device).view(1, -1, 1, 1)
-        std = torch.tensor(self.std, device=device).view(1, -1, 1, 1)
-        return (images * std + mean) * 2 - 1
+        
+        if self.mean is not None and self.std is not None:
+            mean = images.new_tensor(self.mean).view(1, -1, 1, 1)
+            std = images.new_tensor(self.std).view(1, -1, 1, 1)
+            images = (images * std + mean) * 2 - 1
+        
+        if self.class_conditioned:
+            return images, labels.to(device=device, dtype=torch.long)
+        
+        return images
 
     def parameter_groups(self, model: DCGAN) -> list:
         """Optimizer order: discriminator, then generator."""
@@ -49,16 +60,26 @@ class GANTask(BaseTask):
             model (DCGAN): The generator and discriminator
             batch (torch.Tensor): Real images
         """
+        images, labels = batch if self.class_conditioned else (batch, None)
+        
         ## Generate Random noise
         z = model.sample_noise(batch.size(0), batch.device)
         
         ## Generate fake images
-        fake = model.generator(z)
-        
-        ## Score real and fake images with the discriminator
+        if self.class_conditioned:
+            fake = model.generator(z, class_labels=labels)
+            
+            real_logits = model.discriminator(images, class_labels=labels)
+            fake_logits = model.discriminator(fake, class_labels=labels)
+        else:
+            fake = model.generator(z)
+            
+            real_logits = model.discriminator(images)
+            fake_logits = model.discriminator(fake)
+
         return {
-            "real_logits": model.discriminator(batch),
-            "fake_logits": model.discriminator(fake),
+            "real_logits": real_logits,
+            "fake_logits": fake_logits,
             "fake_images": fake,
         }
 
@@ -71,30 +92,53 @@ class GANTask(BaseTask):
         return d_loss + g_loss
 
     def train_step(self, model: DCGAN, batch, optimizers, grad_clip=None):
+        
+        images, labels = batch if self.class_conditioned else (batch, None)
+        
+        ## Unpack the optimizers for the discriminator and generator
         optimizer_d, optimizer_g = optimizers
         use_clip = grad_clip not in [None, False]
 
-        z = model.sample_noise(batch.size(0), batch.device)
+        ## Generate random noise and fake images
+        z = model.sample_noise(images.size(0), images.device)
         
-        fake = model.generator(z)
+        
+        if self.class_conditioned:
+            fake = model.generator(z, class_labels=labels)
+        else:
+            fake = model.generator(z)
 
         ## Discriminator step: the generated images are detached from the generator
         optimizer_d.zero_grad(set_to_none=True)
-        real_logits = model.discriminator(batch)
-        fake_logits = model.discriminator(fake.detach())
+        
+        if self.class_conditioned:
+            real_logits = model.discriminator(images, class_labels=labels)
+            fake_logits = model.discriminator(fake.detach(), class_labels=labels)
+        else:
+            real_logits = model.discriminator(images)
+            fake_logits = model.discriminator(fake.detach())
+        
         d_loss = self._discriminator_loss(real_logits, fake_logits)
         d_loss.backward()
+        
         if use_clip:
             clip_grad_norm_(model.discriminator.parameters(), grad_clip)
+        
         optimizer_d.step()
 
-        ## Generator step: the discriminator should classify the fake images as real
+        ## Generator Training step: the discriminator should classify the fake images as real
         optimizer_g.zero_grad(set_to_none=True)
-        generator_logits = model.discriminator(fake)
+        if self.class_conditioned:
+            generator_logits = model.discriminator(fake, class_labels=labels)
+        else:
+            generator_logits = model.discriminator(fake)
+        
         g_loss = self.loss_fn(generator_logits, torch.ones_like(generator_logits))
         g_loss.backward()
+        
         if use_clip:
             clip_grad_norm_(model.generator.parameters(), grad_clip)
+        
         optimizer_g.step()
 
         outputs = {
@@ -102,6 +146,7 @@ class GANTask(BaseTask):
             "fake_logits": fake_logits.detach(),
             "fake_images": fake.detach(),
         }
+        
         return outputs, (d_loss + g_loss).detach()
 
     def _discriminator_loss(self, real_logits, fake_logits):
@@ -111,4 +156,5 @@ class GANTask(BaseTask):
         )
 
     def get_batch_size(self, batch):
-        return batch.shape[0]
+        images = batch[0] if self.class_conditioned else batch
+        return images.shape[0]
