@@ -30,7 +30,7 @@ class Evaluator:
                 before the metrics. It returns a class map.
 
         Returns:
-            dict: ``loss`` and one entry per test metric.
+            dict: One or more losses and one entry per test metric.
         """
         if phase not in {"validation", "test"}:
             raise ValueError(f"Unknown evaluation phase: {phase!r}.")
@@ -48,7 +48,7 @@ class Evaluator:
         for metric in metrics:
             metric.reset()
         
-        total_loss = 0.0
+        total_losses = {}
         total_samples = 0
         
         for batch in dataloader:
@@ -63,7 +63,9 @@ class Evaluator:
             batch_size = self.task.get_batch_size(batch)
             
             ## Update the total loss and total samples
-            total_loss += loss.item() * batch_size
+            losses = loss if isinstance(loss, dict) else {"loss": loss}
+            for name, value in losses.items():
+                total_losses[name] = total_losses.get(name, 0.0) + value.item() * batch_size
             total_samples += batch_size
 
             metric_outputs = outputs
@@ -85,9 +87,7 @@ class Evaluator:
         if total_samples == 0:
             raise ValueError("No samples were processed.")
 
-        results = {
-            "loss": total_loss / total_samples,
-        }
+        results = {name: value / total_samples for name, value in total_losses.items()}
         
         ## Compute the metrics for the evaluation
         for metric in metrics:

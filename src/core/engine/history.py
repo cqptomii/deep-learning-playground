@@ -10,6 +10,8 @@ class History:
     def __init__(self):
         self.batch_records = []
         self.epoch_records = []
+        self.epoch_durations = {}
+        self.training_duration_seconds = None
 
     def log_batch(
         self,
@@ -52,6 +54,7 @@ class History:
 
         Validation metrics logged separately are merged into the epoch row.
         A scalar tensor becomes a float. A matrix or a vector is stored as JSON.
+        Epoch timings are in seconds; the final epoch also contains total fit time.
 
         Args:
             directory: Folder that receives the file. It is created when missing.
@@ -90,6 +93,17 @@ class History:
                 if name in ("epoch", "stage"):
                     continue
                 row[name] = _csv_value(value)
+        
+        for epoch, durations in self.epoch_durations.items():
+            key = ("epoch", epoch)
+            if key not in merged:
+                order.append(key)
+                merged[key] = {"epoch": epoch, "stage": "train"}
+            merged[key].update(durations)
+        
+        if self.training_duration_seconds is not None and self.epoch_durations:
+            last_epoch = next(reversed(self.epoch_durations))
+            merged[("epoch", last_epoch)]["training_total_seconds"] = self.training_duration_seconds
         return [merged[key] for key in order]
 
 

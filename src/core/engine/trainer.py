@@ -4,6 +4,7 @@ from .evaluator import Evaluator
 from .history import History
 
 import os
+from time import perf_counter
 import torch
 from typing import List
 from torch.optim.lr_scheduler import ReduceLROnPlateau
@@ -171,12 +172,14 @@ class Trainer:
             History: The training history object.
         """
 
+        fit_start = perf_counter()
         ## Process Callbacks at the beginning of training
         for callback in self.callbacks:
             callback.on_train_begin(self)
 
         for epoch in range(self.epochs):
 
+            epoch_start = perf_counter()
             self.current_epoch = epoch + 1
 
             ## Process Callbacks at the beginning of each epoch
@@ -187,11 +190,18 @@ class Trainer:
                 )
 
             ## Training
+            train_start = perf_counter()
             train_metrics = self._train_epoch(epoch=self.current_epoch)
+            train_seconds = perf_counter() - train_start
 
             ## Validation
             val_metrics = self._validate(epoch=self.current_epoch)
-            epoch_metrics = {**train_metrics, **val_metrics}
+            durations = {
+                "epoch_train_seconds": train_seconds,
+                "epoch_seconds": perf_counter() - epoch_start,
+            }
+            self.history.epoch_durations[self.current_epoch] = durations
+            epoch_metrics = {**train_metrics, **val_metrics, **durations}
 
             for callback in self.callbacks:
                 callback.on_epoch_end(
@@ -206,13 +216,24 @@ class Trainer:
             ## Update the learning rate scheduler if it is provided
             for scheduler in self.schedulers:
                 if isinstance(scheduler, ReduceLROnPlateau):
-                    scheduler.step(val_metrics["val_loss"])
+                    optimizer_index = next(
+                        (index for index, optimizer in enumerate(self.optimizers)
+                         if optimizer is scheduler.optimizer),
+                        None,
+                    )
+                    if optimizer_index is None:
+                        raise ValueError("A plateau scheduler must use a trainer optimizer.")
+                    monitor = self.task.scheduler_monitor(optimizer_index)
+                    if monitor not in val_metrics:
+                        raise ValueError(f"Plateau scheduler requires validation metric {monitor!r}.")
+                    scheduler.step(val_metrics[monitor])
                 else:
                     scheduler.step()
 
         for callback in self.callbacks:
             callback.on_train_end(self)
 
+        self.history.training_duration_seconds = perf_counter() - fit_start
         return self.history
     
     def test(self, loader=None, prefix: str = "test", example_folder: str | None = None):
@@ -263,7 +284,7 @@ class Trainer:
                     postprocessor=processor,
                 )
                 for key, value in processed.items():
-                    if key == "loss":
+                    if key == "loss" or key.endswith("_loss"):
                         continue
                     results[f"{prefix}_post_{name}_{key}"] = _stored_metric(value)
 
